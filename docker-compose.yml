@@ -1,19 +1,48 @@
-version: '3.8'
+version: '3.9'
 
 services:
+  # NestJS Backend API
   food-rescue-api:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: food-rescue-api
     ports:
       - "3000:3000"
-    env_file:
-      - ./backend/.env
+    environment:
+      - NODE_ENV=production
+      - DB_PATH=/app/food-rescue.db
+      - JWT_SECRET=${JWT_SECRET:-default-secret-change-me}
+      - JWT_EXPIRES_IN=3600
     volumes:
       - ./backend/food-rescue.db:/app/food-rescue.db
-    depends_on:
-      - db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
 
-  db:
-    image: sqlite:latest
-    volumes:
-      - ./backend/food-rescue.db:/database/food-rescue.db
-    command: ["sqlite3", "/database/food-rescue.db"]
+  # Angular Frontend
+  food-rescue-frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: food-rescue-frontend
+    ports:
+      - "80:80"
+    restart: unless-stopped
+    depends_on:
+      food-rescue-api:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:80 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - food-rescue-network
+
+networks:
+  food-rescue-network:
+    driver: bridge
