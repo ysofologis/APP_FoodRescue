@@ -2,7 +2,6 @@ import { CommandHandler, ICommandHandler, EventBus } from '@nestjs/cqrs';
 import { Injectable } from '@nestjs/common';
 import { VerifierAggregate } from '../../domain/aggregates/verifier.aggregate';
 import { VerifierRepository } from '../../domain/repositories/verifier.repository';
-import { VerificationCompletedEvent } from '../../domain/events/verification-completed.event';
 
 /**
  * Cross-context action: blacklist signals a downstream context (donor or
@@ -38,8 +37,6 @@ export class BlacklistOrganizationCommandHandler
       throw new Error(`Verifier not found: ${command.verifierId}`);
     }
 
-    // Audit-style delegation through the aggregate; recordVerification
-    // returns the event we publish.
     const [, event] = verifier.recordVerification(
       command.organizationId,
       command.organizationType,
@@ -47,19 +44,8 @@ export class BlacklistOrganizationCommandHandler
       command.reason,
     );
 
-    // Reason travels with the event for downstream audit subscribers.
-    const enrichedEvent = Object.assign(
-      new VerificationCompletedEvent(
-        event.verifierId,
-        event.organizationId,
-        event.organizationType,
-        event.verified,
-      ),
-      { reason: command.reason },
-    );
-
     await this.verifiers.save(verifier);
-    this.events.publish(enrichedEvent as object);
+    this.events.publish(event as object);
     return verifier;
   }
 }

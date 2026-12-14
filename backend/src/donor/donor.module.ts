@@ -27,6 +27,9 @@ import { GetDriverRunsQueryHandler } from './application/queries/get-driver-runs
 import { GetVerifiersQueryHandler } from './application/queries/get-verifiers.query';
 
 import { DonorsController } from './presentation/donors.controller';
+import { DonorVerificationSubscriber } from './application/subscribers/donor-verification.subscriber';
+import { FoodListingPickupSubscriber } from './application/subscribers/food-listing-pickup.subscriber';
+import { FoodListingDeliverySubscriber } from './application/subscribers/food-listing-delivery.subscriber';
 
 // ACL adapters — implementations live in their owning contexts.
 import { AnalyticsImpactReadAdapter } from '../analytics/infrastructure/acl/donor-impact-read.adapter';
@@ -100,6 +103,11 @@ import { TrustModule } from '../trust/trust.module';
     GetRecipientByIdQueryHandler,
     GetDriverRunsQueryHandler,
     GetVerifiersQueryHandler,
+
+    // Cross-context event subscribers
+    DonorVerificationSubscriber,
+    FoodListingPickupSubscriber,
+    FoodListingDeliverySubscriber,
   ],
   exports: [DonorRepository, FoodListingRepository],
 })

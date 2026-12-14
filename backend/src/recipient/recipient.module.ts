@@ -9,6 +9,7 @@ import { RecipientContextLookupAdapter } from './infrastructure/acl/recipient-lo
 import { RegisterRecipientCommandHandler } from './application/commands/register-recipient.command';
 import { ListRecipientsQueryHandler } from './application/queries/list-recipients.query';
 import { RecipientsController } from './presentation/recipients.controller';
+import { RecipientVerificationSubscriber } from './application/subscribers/recipient-verification.subscriber';
 
 @Module({
   imports: [TypeOrmModule.forFeature([RecipientAggregate]), CqrsModule],
@@ -17,6 +18,7 @@ import { RecipientsController } from './presentation/recipients.controller';
     RecipientContextLookupAdapter,
     RegisterRecipientCommandHandler,
     ListRecipientsQueryHandler,
+    RecipientVerificationSubscriber,
   ],
   controllers: [RecipientsController],
   exports: [RecipientRepository, RecipientContextLookupAdapter],

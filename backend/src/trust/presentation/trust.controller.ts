@@ -98,7 +98,7 @@ export class TrustController {
       new BlacklistOrganizationCommand(
         verifierId,
         dto.organizationId,
-        'DONOR', // explicit in DTO future iteration; defaulted for now
+        dto.organizationType,
         dto.reason,
       ),
     );

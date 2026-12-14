@@ -18,6 +18,9 @@ import { BlacklistOrganizationCommandHandler } from './application/commands/blac
 import { ListVerificationsQueryHandler } from './application/queries/list-verifications.query';
 import { ListDisputesQueryHandler } from './application/queries/list-disputes.query';
 import { TrustController } from './presentation/trust.controller';
+import { VerificationAuditSubscriber } from './application/subscribers/verification-audit.subscriber';
+import { TrustBootstrap } from './trust.bootstrap';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
   imports: [
@@ -27,6 +30,7 @@ import { TrustController } from './presentation/trust.controller';
       DisputeAggregate,
     ]),
     CqrsModule,
+    AuthModule,
   ],
   providers: [
     { provide: VerifierRepository, useClass: VerifierRepositoryImpl },
@@ -37,6 +41,8 @@ import { TrustController } from './presentation/trust.controller';
     BlacklistOrganizationCommandHandler,
     ListVerificationsQueryHandler,
     ListDisputesQueryHandler,
+    VerificationAuditSubscriber,
+    TrustBootstrap,
   ],
   controllers: [TrustController],
   exports: [

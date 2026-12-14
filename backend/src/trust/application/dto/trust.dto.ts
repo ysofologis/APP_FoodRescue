@@ -12,8 +12,13 @@ export const VERIFIABLE_ORG_TYPES = ['DONOR', 'RECIPIENT'] as const;
 export type VerifiableOrgType = (typeof VERIFIABLE_ORG_TYPES)[number];
 
 export class VerifyOrganizationDto {
+  /**
+   * Accepted for backwards compatibility. Authenticated requests use
+   * the verifier ID from the JWT instead.
+   */
+  @IsOptional()
   @IsUUID()
-  verifierId!: string;
+  verifierId?: string;
 
   @IsUUID()
   organizationId!: string;
@@ -43,6 +48,10 @@ export class ResolveDisputeDto {
 export class BlacklistOrganizationDto {
   @IsUUID()
   organizationId!: string;
+
+  @IsOptional()
+  @IsIn(VERIFIABLE_ORG_TYPES)
+  organizationType: VerifiableOrgType = 'DONOR';
 
   @IsString()
   @MinLength(3)

@@ -1,19 +1,17 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import { v4 as uuid } from 'uuid';
 import { AuthAccountAggregate } from './domain/aggregates/auth-account.aggregate';
 import { AuthAccountRepository } from './domain/repositories/auth-account.repository';
 import { Role } from './domain/value-objects/role.vo';
+import { SYSTEM_VERIFIER_ID } from '../shared/config/system-ids';
 
 /**
- * Seed a default verifier + admin account on first boot so smoke tests
- * can log in. Idempotent — checks for existing accounts before creating.
+ * Seed a default administrator account on first boot so smoke tests can
+ * log in. The account is linked to the stable platform verifier ID; the
+ * trust context creates the matching verifier record during its own
+ * bootstrap.
  *
  * Default credentials (override via env if desired):
  *   admin@foodrescue.local / admin-pass-123
- *
- * The verifier account uses a synthetic linkedId — the auth layer
- * doesn't yet bridge to a real VerifierAggregate row; trust actions
- * that require a verifier check the role, not the linkedId.
  */
 @Injectable()
 export class AuthBootstrap implements OnApplicationBootstrap {
@@ -27,19 +25,22 @@ export class AuthBootstrap implements OnApplicationBootstrap {
 
     const existing = await this.accounts.findByEmail(adminEmail);
     if (existing) {
+      if (existing.linkedId !== SYSTEM_VERIFIER_ID) {
+        existing.linkedId = SYSTEM_VERIFIER_ID;
+        await this.accounts.save(existing);
+      }
       return;
     }
 
-    const seedLinkedId = uuid();
     const admin = await AuthAccountAggregate.seed(
       adminEmail,
       adminPass,
       Role.ADMIN,
-      seedLinkedId,
+      SYSTEM_VERIFIER_ID,
     );
     await this.accounts.save(admin);
     this.logger.log(
-      `Seeded default admin account: ${adminEmail} (change the password via /auth/login or update ADMIN_PASSWORD env)`,
+      `Seeded default admin account: ${adminEmail} (set ADMIN_PASSWORD before first startup in non-development environments)`,
     );
   }
 }

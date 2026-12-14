@@ -75,10 +75,8 @@ export class VerifierAggregate {
       organizationId,
       organizationType,
       verified,
+      notes,
     );
-    // Notes are logged externally via the audit entry write; the aggregate
-    // carries the decision only.
-    void notes;
     return [this, event];
   }
 }
