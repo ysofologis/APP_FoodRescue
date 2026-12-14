@@ -4,10 +4,10 @@ NestJS backend for the Community Food Rescue & Redistribution Network.
 
 ## Architecture
 
-- **Bounded Contexts**: donor, recipient, logistics, trust, analytics
+- **Bounded Contexts**: donor, recipient, logistics, trust, analytics, auth
 - **Pattern**: Hexagonal / Ports & Adapters
 - **Database**: SQLite (File Mode) for dev, swappable for production
-- **Events**: NestJS EventEmitter2 for domain events
+- **Events**: NestJS CQRS `EventBus` with `@EventsHandler` subscribers
 - **Testing**: Jest + Supertest
 
 ## Project Structure
@@ -32,6 +32,7 @@ src/
 ├── logistics/          # Bounded Context: Logistics & Transport
 ├── trust/              # Bounded Context: Trust & Verification
 ├── analytics/          # Bounded Context: Impact Analytics
+├── auth/               # JWT authentication, roles, and guards
 └── shared/             # Shared kernel, API contracts, config
 ```
 
@@ -43,10 +44,40 @@ npm install
 npm run start:dev
 ```
 
+## Authentication
+
+The API uses JWT bearer tokens. Auth accounts contain a bcrypt password hash, a role (`DONOR`, `RECIPIENT`, `VERIFIER`, or `ADMIN`), and a `linkedId` identifying the donor, recipient, or verifier record associated with the account.
+
+Log in with `POST /auth/login`:
+
+```bash
+curl -sS http://localhost:3000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@foodrescue.local","password":"admin-pass-123"}'
+```
+
+The response contains `accessToken`, `role`, and `linkedId`. Send the token on protected requests with `Authorization: Bearer <token>`. Tokens are signed with `JWT_SECRET` and expire after 24 hours.
+
+`JwtAuthGuard` validates the token and `RolesGuard` enforces `@Roles(...)` metadata. `ADMIN` is always allowed through role checks. The verification and blacklist endpoints currently require a `VERIFIER` or `ADMIN` account.
+
+On first startup, the auth context seeds an administrator account and the trust context seeds the matching platform verifier. Override the development credentials with `ADMIN_EMAIL` and `ADMIN_PASSWORD`; always replace `JWT_SECRET` outside local development.
+
+```env
+PORT=3000
+DB_PATH=./food-rescue.db
+DB_SYNCHRONIZE=true
+DB_LOGGING=false
+JWT_SECRET=replace-with-a-long-random-secret
+ADMIN_EMAIL=admin@foodrescue.local
+ADMIN_PASSWORD=replace-with-a-strong-password
+```
+
+Current limitations: donor and recipient registration does not yet create auth accounts, there is no refresh-token flow, and only the trust verification write endpoints are protected. See the root `README.md` for the complete authentication flow and frontend behavior.
+
 ## Key Domain Events
 
-- `donor.created` — New donor registered
-- `food-listing.created` — Food listing created by donor
-- `food-listing.claimed` — Recipient claimed a listing
-- `distribution.run.created` — New logistics run scheduled
-- `impact.recorded` — Impact metrics recorded
+- `VerificationCompleted` — A trust decision verifies or suspends a donor or recipient and writes an audit entry
+- `PickupConfirmed` — A logistics run moves claimed listings to `PICKED_UP`
+- `DeliveryCompleted` — A logistics run moves delivered listings to `DISTRIBUTED`
+- `DonorCreated` / `FoodListingCreated` / `FoodListingClaimed` — Informational donor and listing lifecycle events
+- `DistributionRunCreated` / `ImpactRecorded` — Informational logistics and analytics events

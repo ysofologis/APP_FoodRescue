@@ -143,16 +143,15 @@ Food rescue is a **complex domain** with multiple stakeholders, each with their 
 
 ### Domain Events
 
-The system communicates across bounded contexts through **domain events**:
+The system communicates across bounded contexts through **domain events** published on the NestJS CQRS `EventBus`. Active subscribers implement these cross-context reactions:
 
 | Event | Fired By | Consumed By | Purpose |
 |-------|----------|-------------|---------|
-| `FoodListed` | Donor | Recipient, Analytics | New surplus available for matching |
-| `MatchCreated` | Recipient | Logistics, Analytics | A recipient claimed a listing |
-| `PickupAssigned` | Logistics | Donor, Recipient | Driver assigned to a pickup |
-| `DeliveryCompleted` | Logistics | Analytics, Trust | Food delivered; impact recorded |
-| `DisputeRaised` | Trust | Recipient, Donor | A conflict needs resolution |
-| `TrustScoreUpdated` | Trust | Analytics | Reputation changed |
+| `VerificationCompleted` | Trust | Donor, Recipient, Trust | Verify or suspend an organization and write the trust audit trail |
+| `PickupConfirmed` | Logistics | Donor | Move claimed food listings to `PICKED_UP` |
+| `DeliveryCompleted` | Logistics | Donor | Move delivered food listings to `DISTRIBUTED` |
+
+Other creation and claim events are currently emitted for domain visibility but do not yet have cross-context subscribers.
 
 ---
 
@@ -166,7 +165,7 @@ The system communicates across bounded contexts through **domain events**:
 | **ORM** | TypeORM | Mature, well-integrated with NestJS, supports SQLite for dev and PostgreSQL for production |
 | **Database** | SQLite (dev) / PostgreSQL (prod) | SQLite for zero-config local development; PostgreSQL for production reliability and JSON support |
 | **Frontend** | Angular 19+ (planned) | Strong typing, reactive forms, modular architecture — mirrors backend DDD structure |
-| **Events** | NestJS EventEmitter2 | In-process event bus for domain events across bounded contexts |
+| **Events** | NestJS CQRS EventBus | In-process domain-event bus with `@EventsHandler` subscribers across bounded contexts |
 | **Testing** | Jest + Supertest | Unit tests for services, integration tests for controllers |
 | **Containerization** | Docker Compose | Reproducible environments, easy local development |
 | **API Documentation** | Swagger/OpenAPI | Auto-generated, interactive docs |
@@ -180,7 +179,7 @@ NestJS is the best fit for DDD in the Node.js ecosystem because:
 - **Modules map to bounded contexts** — each context is a NestJS module with its own controllers, services, and entities
 - **Dependency injection** is built-in and first-class — services can be injected cleanly across context boundaries (via the shared kernel)
 - **Guards and interceptors** handle cross-cutting concerns (auth, logging, validation) without polluting domain logic
-- **EventEmitter2** provides a simple, reliable mechanism for domain events
+- **CQRS EventBus** provides a lightweight mechanism for domain events and typed event handlers
 
 #### TypeORM
 
@@ -232,17 +231,98 @@ npm install
 npm run start:dev
 ```
 
-The backend will start on `http://localhost:3000` with Swagger docs at `http://localhost:3000/api`.
+The backend starts on `http://localhost:3000`. The authentication endpoint is `POST /auth/login` (the backend currently does not add a global `/api` prefix).
 
 ### Environment
 
 Create a `.env` file in the `backend/` directory:
 
 ```env
-DATABASE_URL=sqlite://./food_rescue.db
 PORT=3000
-NODE_ENV=development
+DB_PATH=./food-rescue.db
+DB_SYNCHRONIZE=true
+DB_LOGGING=false
+JWT_SECRET=replace-with-a-long-random-secret
+ADMIN_EMAIL=admin@foodrescue.local
+ADMIN_PASSWORD=replace-with-a-strong-password
 ```
+
+`DB_SYNCHRONIZE=true` is intended only for local development. Always set a unique `JWT_SECRET` outside local development.
+
+---
+
+## 🔐 Authentication
+
+The API uses stateless JWT bearer-token authentication. Auth accounts are stored in the `auth_accounts` table, and passwords are stored as bcrypt hashes rather than plaintext.
+
+### Account model and roles
+
+An auth account contains an email, password hash, role, active flag, and a `linkedId` that identifies the donor, recipient, or verifier on whose behalf the account acts.
+
+| Role | `linkedId` points to | Capabilities |
+|------|----------------------|--------------|
+| `DONOR` | Donor organization | Donor account; donor-specific route protection is planned |
+| `RECIPIENT` | Recipient organization | Recipient account; recipient-specific route protection is planned |
+| `VERIFIER` | Verifier record | May verify organizations and blacklist accounts |
+| `ADMIN` | Platform verifier | Platform operator; implicitly passes role checks |
+
+### Logging in
+
+Send an email and password to `POST /auth/login`:
+
+```bash
+curl -sS http://localhost:3000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "email": "admin@foodrescue.local",
+    "password": "admin-pass-123"
+  }'
+```
+
+A successful response contains the signed access token and the account's role and linked identity:
+
+```json
+{
+  "accessToken": "<jwt>",
+  "role": "ADMIN",
+  "linkedId": "00000000-0000-4000-8000-000000000001"
+}
+```
+
+Tokens are signed with `JWT_SECRET`, expire after 24 hours, and contain `sub`, `role`, `linkedId`, and `email`. Send the token on protected requests using the standard bearer header:
+
+```http
+Authorization: Bearer <jwt>
+```
+
+`JwtAuthGuard` validates the token and attaches its payload to the request. `RolesGuard` then enforces the roles declared by `@Roles(...)`; `ADMIN` is always allowed through a role check.
+
+### Seeded administrator and verifier
+
+On first startup, `AuthBootstrap` idempotently creates an administrator account. `TrustBootstrap` creates the matching platform verifier in the trust context, and the administrator's `linkedId` points to that verifier.
+
+Development defaults are:
+
+```text
+Email:    admin@foodrescue.local
+Password: admin-pass-123
+```
+
+Override them with `ADMIN_EMAIL` and `ADMIN_PASSWORD` before the account is first created. The bootstrap does not rotate an existing account's password when these variables change, and there is currently no password-change endpoint.
+
+### Frontend authentication flow
+
+The Angular client stores the token, role, and linked ID under the `foodrescue.auth` key in `localStorage`. Its HTTP interceptor adds the bearer token to outgoing requests, and its route guard redirects unauthenticated visitors to `/login`.
+
+The current route guard checks only whether a token is present; it does not yet enforce donor versus recipient role access.
+
+### Current authentication limitations
+
+- Donor and recipient registration creates domain records but does **not** provision corresponding auth accounts. There is no self-service signup/login flow for those roles yet.
+- The Angular client calls `/api/...`, while the backend currently exposes routes without a global `/api` prefix. The development proxy does not rewrite that prefix, so the two sides must be aligned before end-to-end frontend authentication works.
+- Only `POST /verifications` and `POST /verifications/blacklist` currently use `JwtAuthGuard` and `RolesGuard`. The remaining donor, recipient, logistics, analytics, and dispute APIs are currently unprotected.
+- There are no refresh tokens. A deactivated account cannot log in again, but an already-issued JWT remains valid until it expires.
+- The fallback JWT secret and seeded password are development defaults only and must not be used in a deployed environment.
 
 ---
 
@@ -287,6 +367,7 @@ food_rescue_network/
 │   │   │   ├── controllers/
 │   │   │   ├── dto/
 │   │   │   └── index.ts
+│   │   ├── auth/               # JWT authentication, roles, and guards
 │   │   ├── shared/             # Shared kernel, API contracts, config
 │   │   │   ├── events/         # Domain event definitions
 │   │   │   ├── dto/            # Shared DTOs
