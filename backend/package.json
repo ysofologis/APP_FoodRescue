@@ -69,8 +69,22 @@
       "**/*.spec.ts"
     ],
     "transform": {
-      "^.+\\.ts$": "ts-jest"
+      "^.+\\.[tj]s$": [
+        "ts-jest",
+        {
+          "tsconfig": {
+            "allowJs": true,
+            "types": [
+              "node",
+              "jest"
+            ]
+          }
+        }
+      ]
     },
+    "transformIgnorePatterns": [
+      "/node_modules/(?!(uuid|@unrs)/)"
+    ],
     "collectCoverageFrom": [
       "**/*.ts",
       "!**/*.d.ts",
