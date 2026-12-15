@@ -231,7 +231,7 @@ npm install
 npm run start:dev
 ```
 
-The backend starts on `http://localhost:3000`. The authentication endpoint is `POST /auth/login` (the backend currently does not add a global `/api` prefix).
+The backend starts on `http://localhost:3000` with a global `/api` prefix, so the authentication endpoint is `POST /api/auth/login`. The Angular dev proxy forwards `/api` to the backend unchanged.
 
 ### Environment
 
@@ -268,10 +268,10 @@ An auth account contains an email, password hash, role, active flag, and a `link
 
 ### Logging in
 
-Send an email and password to `POST /auth/login`:
+Send an email and password to `POST /api/auth/login`:
 
 ```bash
-curl -sS http://localhost:3000/auth/login \
+curl -sS http://localhost:3000/api/auth/login \
   -H 'Content-Type: application/json' \
   -d '{
     "email": "admin@foodrescue.local",
@@ -319,8 +319,7 @@ The current route guard checks only whether a token is present; it does not yet 
 ### Current authentication limitations
 
 - Donor and recipient registration creates domain records but does **not** provision corresponding auth accounts. There is no self-service signup/login flow for those roles yet.
-- The Angular client calls `/api/...`, while the backend currently exposes routes without a global `/api` prefix. The development proxy does not rewrite that prefix, so the two sides must be aligned before end-to-end frontend authentication works.
-- Only `POST /verifications` and `POST /verifications/blacklist` currently use `JwtAuthGuard` and `RolesGuard`. The remaining donor, recipient, logistics, analytics, and dispute APIs are currently unprotected.
+- Only `POST /api/verifications` and `POST /api/verifications/blacklist` currently use `JwtAuthGuard` and `RolesGuard`. The remaining donor, recipient, logistics, analytics, and dispute APIs are currently unprotected.
 - There are no refresh tokens. A deactivated account cannot log in again, but an already-issued JWT remains valid until it expires.
 - The fallback JWT secret and seeded password are development defaults only and must not be used in a deployed environment.
 

@@ -44,14 +44,18 @@ npm install
 npm run start:dev
 ```
 
+## API Prefix
+
+`src/main.ts` calls `app.setGlobalPrefix('api')`, so every HTTP route is served under `/api` (e.g. `POST /api/auth/login`, `GET /api/impact/public`). The frontend services call `/api/...` directly; `frontend/proxy.conf.json` forwards `/api` to the backend unchanged and the production nginx proxy (`frontend/Dockerfile`) passes it through, so no path rewrite is configured anywhere. Keep the prefix if you add controllers — do not hard-code `api/` inside `@Controller(...)` paths.
+
 ## Authentication
 
 The API uses JWT bearer tokens. Auth accounts contain a bcrypt password hash, a role (`DONOR`, `RECIPIENT`, `VERIFIER`, or `ADMIN`), and a `linkedId` identifying the donor, recipient, or verifier record associated with the account.
 
-Log in with `POST /auth/login`:
+Log in with `POST /api/auth/login`:
 
 ```bash
-curl -sS http://localhost:3000/auth/login \
+curl -sS http://localhost:3000/api/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"email":"admin@foodrescue.local","password":"admin-pass-123"}'
 ```
