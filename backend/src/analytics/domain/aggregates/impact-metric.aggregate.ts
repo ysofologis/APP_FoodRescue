@@ -3,6 +3,11 @@ import { v4 as uuid } from 'uuid';
 
 @Entity('impact_metrics')
 export class ImpactMetricAggregate {
+  /** kg of rescued food counted as one meal (Feeding America convention). */
+  static readonly KG_PER_MEAL = 0.45;
+  /** kg CO₂e avoided per kg of food waste prevented (US EPA convention). */
+  static readonly CO2E_PER_KG = 2.5;
+
   @PrimaryColumn({ type: 'varchar', length: 36 })
   id: string;
 
@@ -50,5 +55,38 @@ export class ImpactMetricAggregate {
     metric.status = 'ACTIVE';
 
     return [metric, { type: 'impact.recorded', metricId: metric.id }];
+  }
+
+  /**
+   * Step 4 (BR-05, FR-IA-01): kg-derived impact factory. The old
+   * `create()` stays a verbatim field-bag (pinned by its spec, and used
+   * by the explicit admin backfill endpoint); this factory puts the
+   * meals/CO₂ maths INSIDE the analytics domain — previously no backend
+   * code derived anything from delivered kg.
+   *
+   * Demo-standard factors, single source of truth here:
+   *  - 0.45 kg of rescued food ≈ 1 meal (Feeding America convention);
+   *  - 2.5 kg CO₂e avoided per kg of wasted food prevented (US EPA).
+   */
+  static fromDeliveredKg(
+    donorId: string,
+    recipientId: string,
+    kgDelivered: number,
+    nutritionalSummary?: Record<string, unknown>,
+  ): [ImpactMetricAggregate, any] {
+    if (!Number.isFinite(kgDelivered) || kgDelivered < 0) {
+      throw new Error('kgDelivered must be a finite number >= 0');
+    }
+    const mealsSaved = Math.round(kgDelivered / ImpactMetricAggregate.KG_PER_MEAL);
+    const co2KgAvoided =
+      Math.round(kgDelivered * ImpactMetricAggregate.CO2E_PER_KG * 100) / 100;
+    return ImpactMetricAggregate.create(
+      donorId,
+      recipientId,
+      mealsSaved,
+      co2KgAvoided,
+      kgDelivered,
+      { ...(nutritionalSummary ?? {}), derivedFromKg: true },
+    );
   }
 }

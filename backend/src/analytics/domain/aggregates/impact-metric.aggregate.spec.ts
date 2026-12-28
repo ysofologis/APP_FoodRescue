@@ -10,17 +10,17 @@ import { expectObjectEvent } from '../../../shared/kernel/domain-event-test-util
  * Unit tests for the ImpactMetric aggregate + analytics domain pieces
  * (USER-TASK FR-IA-01..05, BR-05).
  *
- * Findings locked as-is (Step 4 / owner):
- *  - ImpactMetricAggregate.create() is a pure field bag: it stores the
- *    caller-provided mealsSaved / co2KgAvoided / kgDelivered without any
- *    derivation from delivered kg (no meals-per-kg or CO2-per-kg maths
- *    exists in the domain today — the frontend performs that conversion).
+ * Findings (Step 4 update):
+ *  - create() remains a pure field bag (explicit admin backfill path);
+ *    Step 4 ADDED fromDeliveredKg(), which derives meals (÷0.45 kg/meal)
+ *    and CO₂e (×2.5 kg/kg) inside the domain and tags the metric with
+ *    derivedFromKg (pinned in delivery-impact.subscriber.spec.ts).
  *  - Its second return value is a placeholder `{ type: 'impact.recorded' }`,
  *    NOT the ImpactRecordedEvent class; the real event is published by
  *    RecordImpactCommandHandler (application layer).
  *  - No accumulation/merge behaviour exists on the aggregate: totals are
- *    computed by SQL SUM in the repository (which has the known
- *    totalKgDelivered alias bug — out of scope, Step 4).
+ *    computed by SQL SUM in the repository (the totalKgDelivered alias
+ *    bug there was FIXED in Step 4).
  *  - ImpactPeriod is declared but never used anywhere (no period filter
  *    in queries) and there is no water metric despite BR-05 mentions.
  */

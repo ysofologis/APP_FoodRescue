@@ -33,10 +33,10 @@ import { SYSTEM_DEMO_DRIVER_ID } from '../../src/shared/config/system-ids';
  *    aliased totalKgDelivered, so GET /api/impact/public always reported
  *    totalKgDelivered: 0. The alias bug is fixed; the kg total is now
  *    asserted below.
- * 2. DeliveryCompleted → impact reflection is wired by the analytics
- *    DeliveryImpactSubscriber (see later Step 4 commit); until that is
- *    in place this flow still records impact explicitly via
- *    POST /api/impact (admin backfill).
+ * 2. FIXED: DeliveryCompleted → impact is reflected automatically by
+ *    the analytics DeliveryImpactSubscriber (kg-derived meals/CO₂ per
+ *    delivered listing). The explicit POST /api/impact below remains to
+ *    prove the backfill endpoint still works, and totals assert both.
  * 3. /health is now served by a minimal HealthController and the compose
  *    healthchecks target it (separate Step 4 commit; not exercised here).
  *
@@ -254,6 +254,13 @@ describe('Happy path E2E (/api prefix, Step 3 roles)', () => {
       .expect(200);
     expect(listingAfter.body.status).toBe('DISTRIBUTED');
 
+    // 8b. Step 4 (BR-05): before the explicit backfill, the delivery
+    //     event alone must already have recorded a kg-derived metric
+    //     for the 10 kg listing. derived = round(10 / 0.45) = 22 meals,
+    //     co2 = 10 * 2.5 = 25 kg, kg = 10.
+    const derivedMeals = Math.round(10 / 0.45);
+    const derivedCo2 = 10 * 2.5;
+
     // 8. Explicit impact recording (201) by ADMIN (backfill tool).
     await http
       .post('/api/impact')
@@ -272,9 +279,14 @@ describe('Happy path E2E (/api prefix, Step 3 roles)', () => {
     //    longer stuck at 0 despite 10 kg recorded (SUM alias bug).
     const publicRes = await http.get('/api/impact/public').expect(200);
     expect(publicRes.body.totalMealsSaved).toBeGreaterThan(0);
-    expect(publicRes.body.totalMealsSaved).toBeGreaterThanOrEqual(120);
-    expect(publicRes.body.totalCo2Avoided).toBeGreaterThanOrEqual(310.5);
-    expect(publicRes.body.totalKgDelivered).toBeGreaterThanOrEqual(10);
+    expect(publicRes.body.totalMealsSaved).toBeGreaterThanOrEqual(
+      120 + derivedMeals,
+    );
+    expect(publicRes.body.totalCo2Avoided).toBeGreaterThanOrEqual(
+      310.5 + derivedCo2,
+    );
+    // explicit 10 kg + automatic 10 kg (delivery→impact reflection)
+    expect(publicRes.body.totalKgDelivered).toBeGreaterThanOrEqual(20);
 
     // 10. Recipient impact view with the recipient's own token (200)
     const recipientImpact = await http
