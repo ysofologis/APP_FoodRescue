@@ -1,10 +1,10 @@
 <div class="recipient-dashboard">
-  <h2>Recipient Dashboard</h2>
+  <h1>Recipient Dashboard</h1>
   <p class="context-label">Bounded Context: Recipient &amp; Matching</p>
 
   @if (recipientId(); as id) {
     <section class="card">
-      <h3>Your impact</h3>
+      <h2>Your impact</h2>
       @if (impact(); as i) {
         <div class="stats">
           <div><span class="num">{{ i.totalMealsSaved | number }}</span><span class="caption">meals received</span></div>
@@ -19,15 +19,19 @@
     </section>
 
     <section class="card">
-      <h3>Available listings</h3>
+      <h2>Available listings</h2>
       @if (listingsError()) {
         <p class="error">{{ listingsError() }}</p>
       } @else if (listings().length === 0) {
         <p>No listings are currently available. Check back soon.</p>
       } @else {
         <table>
+          <caption>
+            Available listings — title, category, quantity and pickup
+            window
+          </caption>
           <thead>
-            <tr><th>Title</th><th>Category</th><th>Qty</th><th>Pickup window</th><th></th></tr>
+            <tr><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Qty</th><th scope="col">Pickup window</th><th scope="col">Action</th></tr>
           </thead>
           <tbody>
             @for (l of listings(); track l.id) {
@@ -39,6 +43,7 @@
                 <td>
                   <button
                     type="button"
+                    [attr.aria-label]="'Claim listing: ' + l.title"
                     [disabled]="claimingId() === l.id"
                     (click)="claim(l.id)"
                   >

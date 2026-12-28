@@ -83,8 +83,8 @@
     {{ submitting() ? 'Publishing…' : 'Publish listing' }}
   </button>
 
-  @if (error()) { <p class="error">{{ error() }}</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (lastResult(); as r) {
-    <p class="success">Published: <code>{{ r.id }}</code> — {{ r.status }}</p>
+    <p class="success" role="status">Published: <code>{{ r.id }}</code> — {{ r.status }}</p>
   }
 </form>

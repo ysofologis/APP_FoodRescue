@@ -1,10 +1,10 @@
 <div class="impact-page">
-  <h2>Public Impact Dashboard</h2>
+  <h1>Public Impact Dashboard</h1>
   <p class="context-label">Bounded Context: Analytics — public view</p>
 
   <section class="card stats-card">
     @if (loading()) {
-      <p>Loading…</p>
+      <p role="status">Loading…</p>
     } @else {
       @if (impact(); as i) {
         <div class="stats">
@@ -16,7 +16,7 @@
           Numbers reflect cumulative impact across all participating donors.
         </p>
       } @else if (error()) {
-        <p class="error">{{ error() }}</p>
+        <p class="error" role="alert">{{ error() }}</p>
       }
     }
   </section>

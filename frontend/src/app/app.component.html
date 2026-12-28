@@ -1,6 +1,7 @@
+<a class="skip-link" href="#main">Skip to main content</a>
 <header class="app-header">
-  <a class="brand" routerLink="/">🍎 Food Rescue</a>
-  <nav>
+  <a class="brand" routerLink="/"><span aria-hidden="true">🍎</span> Food Rescue</a>
+  <nav aria-label="Primary">
     <a routerLink="/impact">Public impact</a>
     @if (auth.role() === 'DONOR') {
       <a routerLink="/donor">Donor</a>
@@ -16,6 +17,6 @@
     }
   </nav>
 </header>
-<main>
-  <router-outlet></router-outlet>
+<main id="main" tabindex="-1">
+  <router-outlet />
 </main>

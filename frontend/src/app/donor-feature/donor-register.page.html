@@ -1,5 +1,5 @@
 <div class="register-card">
-  <h2>Register as a Donor</h2>
+  <h1>Register as a Donor</h1>
   <p class="hint">
     Create your donor organization. A sign-in account is provisioned for
     you automatically — use the contact email and password below to log
@@ -34,9 +34,9 @@
       {{ submitting() ? 'Registering…' : 'Register' }}
     </button>
   </form>
-  @if (error()) { <p class="error">{{ error() }}</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (lastResult(); as r) {
-    <p class="success">
+    <p class="success" role="status">
       Donor created: <code>{{ r.id }}</code>. Status: {{ r.status }}.
       Your sign-in account was provisioned at the same time — you can
       log in now with the email and password above.
