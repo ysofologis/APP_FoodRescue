@@ -22,6 +22,21 @@ export class ClaimListingCommand {
   ) {}
 }
 
+/**
+ * Claim aggregate DECISION (Milestone 1 Step 4): claim-on-listing is
+ * KEPT deliberately. USER-TASK §6 names Claim as a core aggregate and
+ * §7 fidelity would prefer a recipient-owned Claim with an ACL, but in
+ * this codebase the claim is the donor aggregate's own state machine
+ * transition (AVAILABLE -> CLAIMED) whose invariant — one claim per
+ * listing, window still open — only FoodListing can enforce atomically
+ * under its consistency boundary; a separate Claim aggregate would
+ * still need a listing-side guard, so it would add a cross-context
+ * write path (two-phase intent) without removing any invariant.
+ * Recipient-side intent is instead modelled by the Step 4 waitlist
+ * aggregate (recipient-owned, ACL over listing status). Rationale and
+ * boundary impact: docs/STEP4-DOMAIN-GAPS-REPORT.md §3; Step 6 folds
+ * this into the context map.
+ */
 @Injectable()
 @CommandHandler(ClaimListingCommand)
 export class ClaimListingCommandHandler

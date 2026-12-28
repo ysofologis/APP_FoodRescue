@@ -90,7 +90,7 @@ npm run test:cov  # coverage report (domain folders are the spec target, §7.1)
 - Unit specs live next to the code under `src/**/domain/*.spec.ts` and assert invariants plus emitted domain events via `src/shared/kernel/domain-event-test-utils.ts` (the aggregates return `[aggregate, event]` tuples, so no EventBus mocking is needed).
 - The E2E script runs jest with `--experimental-vm-modules` because NestJS 12 packages ship as ESM while the source compiles to CommonJS (that suite needs Node ≥ 24.9 for jest's require(esm) support; unit tests and `npm test` run on the Node 20 baseline used by Docker and CI).
 - The E2E suite (`test/e2e/`) is self-contained: it points `DB_PATH` at a unique temp SQLite file under the OS temp dir, sets test-only `JWT_SECRET`/`ADMIN_EMAIL`/`ADMIN_PASSWORD`, boots the app without a fixed port (supertest binds the server), and deletes the temp database in `afterAll`. It never touches `backend/food-rescue.db`.
-- Known Step 4 defects are deliberately **not** asserted in the E2E (documented in the spec header): `totalKgDelivered` in the public impact aggregate always reports 0 due to a SQL alias bug in `analytics/infrastructure/repositories/impact-metric.repository.ts`, and impact totals only update via the explicit `POST /api/impact` because no delivery→impact subscriber exists yet. Do not add `totalKgDelivered > 0` assertions until Step 4 fixes the repository.
+- Step 4 (2026-12-28): the previously pinned defects are FIXED — `getAggregateMetrics` now reads the aliased `totalKgDelivered` column (public kg totals are real), and a `DeliveryImpactSubscriber` reflects `DeliveryCompleted` into analytics automatically (kg-derived meals/CO₂ per delivered listing; `POST /api/impact` remains as the admin backfill tool). The happy-path E2E now asserts `totalKgDelivered > 0` and the automatic reflection. Compose healthchecks target `/api/health`, served by a minimal `HealthController`. See `docs/STEP4-DOMAIN-GAPS-REPORT.md`.
 
 ## Key Domain Events
 
@@ -98,4 +98,7 @@ npm run test:cov  # coverage report (domain folders are the spec target, §7.1)
 - `PickupConfirmed` — A logistics run moves claimed listings to `PICKED_UP`
 - `DeliveryCompleted` — A logistics run moves delivered listings to `DISTRIBUTED`
 - `DonorCreated` / `FoodListingCreated` / `FoodListingClaimed` — Informational donor and listing lifecycle events
+- `ListingExpiring` / `ListingExpired` — FR-DM-03 expiry job (Step 4): advance notice + AVAILABLE → `EXPIRED` transition
+- `ListingPickedUp` / `ListingDistributed` / `ListingCancelled` — per-listing handover-trail events (Step 4 event-less-transition fix)
+- `RecipientWaitlisted` — FR-RM-04 priority queue join (Step 4, recipient context)
 - `DistributionRunCreated` / `ImpactRecorded` — Informational logistics and analytics events
