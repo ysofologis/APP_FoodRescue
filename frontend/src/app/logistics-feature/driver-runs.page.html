@@ -1,0 +1,130 @@
+<div class="runs-page">
+  <h1>Logistics — Distribution runs</h1>
+  <p class="context-label">Bounded Context: Logistics &amp; Transport (FR-LT-04)</p>
+
+  @if (runsError()) {
+    <p class="error" role="alert">{{ runsError() }}</p>
+  }
+
+  <section class="card">
+    <h2>{{ isDriver ? 'My runs' : 'Run board' }}</h2>
+    <p>
+      <button type="button" (click)="refresh()">Refresh</button>
+    </p>
+    @if (runs().length === 0) {
+      <p>No distribution runs yet. Create one below.</p>
+    } @else {
+      <table>
+        <caption>Distribution runs — name, driver, listings, schedule and status</caption>
+        <thead>
+          <tr>
+            <th scope="col">Run</th>
+            <th scope="col">Scheduled pickup</th>
+            <th scope="col">Listings</th>
+            <th scope="col">Status</th>
+            <th scope="col">Detail</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (run of runs(); track trackRun($index, run)) {
+            <tr>
+              <td>{{ run.name }}</td>
+              <td>{{ run.scheduledPickup | date: 'short' }}</td>
+              <td>{{ run.listingIds.length }}</td>
+              <td><span class="status status-{{ run.status.toLowerCase() }}">{{ run.status }}</span></td>
+              <td><a [routerLink]="['/logistics', run.id]">Open</a></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Create a run</h2>
+    @if (isDriver) {
+      <p class="hint">Assigned to your driver account ({{ driverId() }}).</p>
+    } @else {
+      <p class="hint">Staff: enter the driver organisation id to assign.</p>
+    }
+
+    <form (ngSubmit)="submit()">
+      <label>
+        Run name
+        <input
+          name="name"
+          type="text"
+          [(ngModel)]="model.name"
+          placeholder="e.g. Tuesday market round"
+          required
+        />
+      </label>
+
+      @if (!isDriver) {
+        <label>
+          Driver id
+          <input
+            name="driverId"
+            type="text"
+            [(ngModel)]="model.driverId"
+            placeholder="driver UUID"
+            required
+          />
+        </label>
+      }
+
+      <label>
+        Scheduled pickup
+        <input
+          name="scheduledPickup"
+          type="datetime-local"
+          [(ngModel)]="model.scheduledPickup"
+          required
+        />
+      </label>
+
+      <label>
+        Route notes (optional)
+        <textarea name="routeNotes" rows="2" [(ngModel)]="model.routeNotes"></textarea>
+      </label>
+
+      <fieldset>
+        <legend>Pick up these claimed listings</legend>
+        @if (claimedListings().length === 0) {
+          <p class="hint">
+            No CLAIMED listings are visible — the board shows listings a
+            recipient has already claimed; enter ids manually if needed.
+          </p>
+        } @else {
+          @for (l of claimedListings(); track l.id) {
+            <label class="listing-choice">
+              <input
+                type="checkbox"
+                [checked]="isListingSelected(l.id)"
+                (change)="toggleListing(l.id)"
+              />
+              {{ l.title }} <span class="mono">{{ l.id }}</span>
+            </label>
+          }
+        }
+      </fieldset>
+
+      @if (formErrors().length > 0) {
+        <ul class="error" role="alert">
+          @for (e of formErrors(); track e) { <li>{{ e }}</li> }
+        </ul>
+      }
+
+      <button type="submit" [disabled]="submitting()">
+        {{ submitting() ? 'Creating…' : 'Create run' }}
+      </button>
+    </form>
+
+    @if (createdRun(); as r) {
+      <p class="success" role="status">
+        Run created: <code>{{ r.id }}</code> —
+        <a [routerLink]="['/logistics', r.id]">open it</a>
+      </p>
+    }
+  </section>
+</div>

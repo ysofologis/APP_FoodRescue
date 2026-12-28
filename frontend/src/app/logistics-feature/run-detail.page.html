@@ -1,0 +1,119 @@
+<div class="run-detail">
+  <h1>Run detail</h1>
+  <p><a routerLink="/logistics">← Back to run board</a></p>
+
+  @if (loading()) {
+    <p role="status">Loading run…</p>
+  } @else if (!run()) {
+    <p class="error" role="alert">{{ error() ?? 'Run not found.' }}</p>
+  }
+
+  @if (run(); as r) {
+    <section class="card">
+      <h2>{{ r.name }}</h2>
+      <p class="context-label">Bounded Context: Logistics &amp; Transport (FR-LT-04)</p>
+      <dl class="facts">
+        <dt>Run id</dt><dd class="mono">{{ r.id }}</dd>
+        <dt>Driver</dt><dd class="mono">{{ r.driverId }}</dd>
+        <dt>Scheduled pickup</dt><dd>{{ r.scheduledPickup | date: 'medium' }}</dd>
+        <dt>Status</dt>
+        <dd><span class="status status-{{ r.status.toLowerCase() }}">{{ r.status }}</span></dd>
+        @if (r.pickedUpAt) { <dt>Picked up at</dt><dd>{{ r.pickedUpAt | date: 'medium' }}</dd> }
+        @if (r.deliveredAt) { <dt>Delivered at</dt><dd>{{ r.deliveredAt | date: 'medium' }}</dd> }
+        @if (r.routeNotes) { <dt>Route notes</dt><dd>{{ r.routeNotes }}</dd> }
+      </dl>
+    </section>
+
+    <section class="card">
+      <h2>Listings on this run ({{ r.listingIds.length }})</h2>
+      <table>
+        <caption>Listings carried by this run</caption>
+        <thead>
+          <tr><th scope="col">Title</th><th scope="col">Listing id</th></tr>
+        </thead>
+        <tbody>
+          @for (id of r.listingIds; track id) {
+            <tr>
+              <td>{{ listingTitle(id) }}</td>
+              <td class="mono">{{ id }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Actions</h2>
+
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      @if (notice()) { <p class="success" role="status">{{ notice() }}</p> }
+
+      @if (actions().canConfirmPickup) {
+        <p>
+          <button
+            type="button"
+            aria-label="Confirm pickup for this run"
+            [disabled]="busy() !== null"
+            (click)="confirmPickup()"
+          >
+            {{ busy() === 'pickup' ? 'Confirming…' : 'Confirm pickup' }}
+          </button>
+          <span class="hint">Donor-side handover; the server checks you are the donor of every listing or the assigned driver/staff.</span>
+        </p>
+      }
+
+      @if (actions().canConfirmDelivery) {
+        <p>
+          <button
+            type="button"
+            aria-label="Confirm delivery for this run"
+            [disabled]="busy() !== null"
+            (click)="confirmDelivery()"
+          >
+            {{ busy() === 'delivery' ? 'Confirming…' : 'Confirm delivery' }}
+          </button>
+          <span class="hint">Receipt-side; the server checks you are a claiming recipient, the assigned driver, or staff.</span>
+        </p>
+      }
+
+      @if (actions().canAssignDriver) {
+        <form (ngSubmit)="assignDriver()" class="assign-form">
+          <label>
+            Assign driver id
+            <input
+              name="assignDriverId"
+              type="text"
+              [(ngModel)]="assignDriverId"
+              placeholder="driver UUID"
+            />
+          </label>
+          <button type="submit" aria-label="Assign driver to this run" [disabled]="busy() !== null">
+            {{ busy() === 'assign' ? 'Assigning…' : 'Assign driver' }}
+          </button>
+          <span class="hint">Only while SCHEDULED. A DRIVER token may assign only itself; staff may assign anyone.</span>
+        </form>
+      }
+
+      @if (actions().canCancel) {
+        <form (ngSubmit)="cancel()" class="cancel-form">
+          <label>
+            Cancel reason
+            <input
+              name="cancelReason"
+              type="text"
+              [(ngModel)]="cancelReason"
+              placeholder="min 3 chars"
+            />
+          </label>
+          <button type="submit" aria-label="Cancel this run" [disabled]="busy() !== null">
+            {{ busy() === 'cancel' ? 'Cancelling…' : 'Cancel run' }}
+          </button>
+        </form>
+      }
+
+      <p class="hint">Terminal transitions: SCHEDULED → IN_TRANSIT → DELIVERED. A DELIVERED run cannot be cancelled.</p>
+    </section>
+  } @else if (!loading() && !run() && !error()) {
+    <p>Nothing to show.</p>
+  }
+</div>
