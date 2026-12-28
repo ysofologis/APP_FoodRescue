@@ -1,5 +1,5 @@
 import { CommandHandler, ICommandHandler, EventBus } from '@nestjs/cqrs';
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { FoodListing } from '../../domain/aggregates/food-listing.aggregate';
 import { FoodListingRepository } from '../../domain/repositories/food-listing.repository';
 import { DonorValidationService } from '../../domain/services/donor-validation.service';
@@ -23,6 +23,13 @@ export class CreateListingCommand {
     public readonly description?: string,
     public readonly allergens?: string,
     public readonly photoUrl?: string,
+    /**
+     * Authenticated donor's linkedId (Step 3). When provided, the
+     * handler enforces that the listing is created for this donor only
+     * — ownership cannot be spoofed through the body.
+     */
+    public readonly requesterId?: string,
+    public readonly requesterIsStaff?: boolean,
   ) {}
 }
 
@@ -51,6 +58,18 @@ export class CreateListingCommandHandler
   ) {}
 
   async execute(command: CreateListingCommand): Promise<FoodListing> {
+    // FR-DM ownership: a donor may only create listings under its own
+    // record; the id is checked against the JWT's linkedId (use-case
+    // layer, not only the guard).
+    if (
+      command.requesterId &&
+      !command.requesterIsStaff &&
+      command.requesterId !== command.donorId
+    ) {
+      throw new ForbiddenException(
+        'A donor may only create listings for itself',
+      );
+    }
     try {
       DonorValidationService.validateListing(
         command.title,

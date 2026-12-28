@@ -11,9 +11,10 @@ import { AnalyticsRecipientImpactReadAdapter } from './infrastructure/acl/recipi
 import { RecordImpactCommandHandler } from './application/commands/record-impact.command';
 import { GetImpactReportQueryHandler } from './application/queries/get-impact-report.query';
 import { AnalyticsController } from './presentation/analytics.controller';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ImpactMetricAggregate]), CqrsModule],
+  imports: [TypeOrmModule.forFeature([ImpactMetricAggregate]), CqrsModule, AuthModule],
   providers: [
     { provide: ImpactMetricRepository, useClass: ImpactMetricRepositoryImpl },
     RecordImpactCommandHandler,

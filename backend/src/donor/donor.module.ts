@@ -53,6 +53,7 @@ import { AnalyticsModule } from '../analytics/analytics.module';
 import { RecipientModule } from '../recipient/recipient.module';
 import { LogisticsModule } from '../logistics/logistics.module';
 import { TrustModule } from '../trust/trust.module';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
   imports: [
@@ -62,6 +63,7 @@ import { TrustModule } from '../trust/trust.module';
     RecipientModule,
     LogisticsModule,
     TrustModule,
+    AuthModule,
   ],
   controllers: [DonorsController],
   providers: [

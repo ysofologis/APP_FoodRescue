@@ -23,6 +23,15 @@ export class RegisterRecipientDto {
   @MaxLength(255)
   contactEmail!: string;
 
+  /**
+   * Required: recipient registration provisions the auth account in the
+   * same use-case (Milestone 1 Step 3, FR-CC-02).
+   */
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  password!: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(500)

@@ -106,6 +106,8 @@ export class TrustController {
   }
 
   @Get('verifiers')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.VERIFIER, Role.ADMIN)
   async listVerifiers(
     @Query('activeOnly') activeOnly?: string,
   ): Promise<VerifierResponseDto[]> {
@@ -115,20 +117,34 @@ export class TrustController {
     return verifiers.map(VerifierResponseDto.fromAggregate);
   }
 
+  /**
+   * FR-TV-03: dispute resolution is staff-only. The resolver identity is
+   * taken from the JWT linkedId — never from the request body (the DTO
+   * field remains for backwards compatibility but is overridden).
+   */
   @Post('disputes/:id/resolve')
   @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.VERIFIER, Role.ADMIN)
   async resolveDispute(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: ResolveDisputeDto,
+    @Req() req: Request & { user?: JwtPayload },
   ): Promise<DisputeResponseDto> {
+    const resolvedBy = req.user?.linkedId ?? dto.resolvedBy;
+    if (!resolvedBy) {
+      throw new Error('Authenticated resolver id missing from token');
+    }
     const dispute = await this.commands.execute<
       ResolveDisputeCommand,
       DisputeAggregate
-    >(new ResolveDisputeCommand(id, dto.resolvedBy, dto.resolution));
+    >(new ResolveDisputeCommand(id, resolvedBy, dto.resolution));
     return DisputeResponseDto.fromAggregate(dispute);
   }
 
   @Get('disputes')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.VERIFIER, Role.ADMIN)
   async listDisputes(
     @Query('openOnly') openOnly?: string,
     @Query('listingId') listingId?: string,

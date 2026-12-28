@@ -54,6 +54,6 @@ import { AuthBootstrap } from './auth.bootstrap';
     RolesGuard,
     AuthBootstrap,
   ],
-  exports: [JwtAuthGuard, RolesGuard, TokenIssuer, AuthAccountProvisioner],
+  exports: [JwtAuthGuard, RolesGuard, TokenIssuer, AuthAccountProvisioner, AuthAccountRepository],
 })
 export class AuthModule {}

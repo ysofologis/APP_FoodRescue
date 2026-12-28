@@ -36,8 +36,13 @@ export class ResolveDisputeDto {
   @IsUUID()
   disputeId!: string;
 
+  /**
+   * Accepted for backwards compatibility. Authenticated requests use
+   * the resolver linkedId from the JWT instead (Step 3).
+   */
+  @IsOptional()
   @IsUUID()
-  resolvedBy!: string;
+  resolvedBy?: string;
 
   @IsString()
   @MinLength(3)

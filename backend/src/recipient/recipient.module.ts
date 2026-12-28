@@ -10,9 +10,10 @@ import { RegisterRecipientCommandHandler } from './application/commands/register
 import { ListRecipientsQueryHandler } from './application/queries/list-recipients.query';
 import { RecipientsController } from './presentation/recipients.controller';
 import { RecipientVerificationSubscriber } from './application/subscribers/recipient-verification.subscriber';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([RecipientAggregate]), CqrsModule],
+  imports: [TypeOrmModule.forFeature([RecipientAggregate]), CqrsModule, AuthModule],
   providers: [
     { provide: RecipientRepository, useClass: RecipientRepositoryImpl },
     RecipientContextLookupAdapter,

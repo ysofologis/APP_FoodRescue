@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  UseGuards,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
@@ -23,6 +24,19 @@ import { RegisterRecipientCommand } from '../application/commands/register-recip
 import { ListRecipientsQuery } from '../application/queries/list-recipients.query';
 import { RecipientAggregate } from '../domain/aggregates/recipient.aggregate';
 
+import { JwtAuthGuard } from '../../auth/presentation/jwt-auth.guard';
+import { RolesGuard } from '../../auth/presentation/roles.guard';
+import { Roles } from '../../auth/presentation/roles.decorator';
+import { Role } from '../../auth/domain/value-objects/role.vo';
+
+/**
+ * Step 3 RBAC map:
+ *   POST /recipients      public (registration + auth provisioning)
+ *   GET  /recipients      VERIFIER/ADMIN (org directory incl. PENDING
+ *                         applications — FR-TV-01 admin dashboard)
+ *   GET  /recipients/:id  VERIFIER/ADMIN (same reasoning; the public
+ *                         transparency view is /api/impact/public)
+ */
 @UsePipes(
   new ValidationPipe({
     whitelist: true,
@@ -50,6 +64,7 @@ export class RecipientsController {
         dto.name,
         dto.orgType,
         dto.contactEmail,
+        dto.password,
         dto.legalDocsRef,
         dto.contactPhone,
         dto.address,
@@ -59,6 +74,8 @@ export class RecipientsController {
   }
 
   @Get()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.VERIFIER, Role.ADMIN)
   async list(
     @Query('verifiedOnly') verifiedOnly?: string,
   ): Promise<RecipientResponseDto[]> {
@@ -69,6 +86,8 @@ export class RecipientsController {
   }
 
   @Get(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.VERIFIER, Role.ADMIN)
   async getById(
     @Param('id', new ParseUUIDPipe()) id: string,
   ): Promise<RecipientResponseDto> {

@@ -2,7 +2,10 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { AuthAccountAggregate } from './domain/aggregates/auth-account.aggregate';
 import { AuthAccountRepository } from './domain/repositories/auth-account.repository';
 import { Role } from './domain/value-objects/role.vo';
-import { SYSTEM_VERIFIER_ID } from '../shared/config/system-ids';
+import {
+  SYSTEM_VERIFIER_ID,
+  SYSTEM_DEMO_DRIVER_ID,
+} from '../shared/config/system-ids';
 
 /**
  * Seed a default administrator account on first boot so smoke tests can
@@ -29,18 +32,38 @@ export class AuthBootstrap implements OnApplicationBootstrap {
         existing.linkedId = SYSTEM_VERIFIER_ID;
         await this.accounts.save(existing);
       }
-      return;
+    } else {
+      const admin = await AuthAccountAggregate.seed(
+        adminEmail,
+        adminPass,
+        Role.ADMIN,
+        SYSTEM_VERIFIER_ID,
+      );
+      await this.accounts.save(admin);
+      this.logger.log(
+        `Seeded default admin account: ${adminEmail} (set ADMIN_PASSWORD before first startup in non-development environments)`,
+      );
     }
 
-    const admin = await AuthAccountAggregate.seed(
-      adminEmail,
-      adminPass,
-      Role.ADMIN,
-      SYSTEM_VERIFIER_ID,
-    );
-    await this.accounts.save(admin);
-    this.logger.log(
-      `Seeded default admin account: ${adminEmail} (set ADMIN_PASSWORD before first startup in non-development environments)`,
-    );
+    // Step 3: driver accounts have no public self-registration in the
+    // demo scope (FR-LT-01 is deferred), so one DRIVER account is seeded
+    // for the two-sided logistics flow. Opt out with SEED_DEMO_DRIVER=false.
+    if ((process.env.SEED_DEMO_DRIVER ?? 'true') !== 'false') {
+      const driverEmail =
+        process.env.DRIVER_EMAIL ?? 'driver@foodrescue.local';
+      const driverPass =
+        process.env.DRIVER_PASSWORD ?? 'driver-pass-123';
+      const driver = await this.accounts.findByEmail(driverEmail);
+      if (!driver) {
+        const seeded = await AuthAccountAggregate.seed(
+          driverEmail,
+          driverPass,
+          Role.DRIVER,
+          SYSTEM_DEMO_DRIVER_ID,
+        );
+        await this.accounts.save(seeded);
+        this.logger.log(`Seeded demo driver account: ${driverEmail}`);
+      }
+    }
   }
 }
