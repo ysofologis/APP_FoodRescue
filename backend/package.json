@@ -90,7 +90,11 @@
       "!**/*.d.ts",
       "!**/main.ts",
       "!**/app.module.ts"
-    ]
+    ],
+    "moduleNameMapper": {
+      "^@nestjs/common$": "<rootDir>/../test/unit/nest-stubs/common.cjs",
+      "^@nestjs/cqrs$": "<rootDir>/../test/unit/nest-stubs/cqrs.cjs"
+    }
   },
   "allowScripts": {
     "@scarf/scarf": true,

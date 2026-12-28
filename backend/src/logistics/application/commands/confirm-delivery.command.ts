@@ -56,6 +56,13 @@ export class ConfirmDeliveryCommandHandler
             'Delivery confirmation requires a recipient who claimed one of the run listings (or the assigned driver/admin)',
           );
         }
+      } else {
+        // Any other authenticated actor (e.g. a donor token) is not the
+        // receipt side of the handover (FR-LT-04): refuse at the use-case,
+        // not only via the roles guard.
+        throw new ForbiddenException(
+          'Delivery confirmation requires the assigned driver or a claiming recipient',
+        );
       }
     }
 

@@ -7,21 +7,26 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module';
+import { SYSTEM_DEMO_DRIVER_ID } from '../../src/shared/config/system-ids';
 
 /**
  * E2E — happy path over the real AppModule + /api prefix (Milestone 1,
- * Step 2). Mirrors the Step 1 browser smoke:
+ * Steps 2 + 3). Step 3 makes every write endpoint role-guarded, so this
+ * journey now logs in with LEGITIMATE tokens end to end:
  *
- *   login (seeded ADMIN) → register donor → register recipient →
- *   create listing → claim → create distribution run → confirm pickup →
- *   confirm delivery → explicit POST /api/impact → GET /api/impact/public
+ *   login (seeded ADMIN) → login (seeded DRIVER) →
+ *   register donor (+account) → login donor →
+ *   register recipient (+account) → login recipient →
+ *   ADMIN verifies the recipient (FR-RM-01 precondition) →
+ *   DONOR creates listing → VERIFIED RECIPIENT claims →
+ *   DRIVER creates run → DRIVER confirms pickup →
+ *   RECIPIENT confirms delivery → ADMIN records impact →
+ *   GET /api/impact/public (unauthenticated, FR-IA-01)
  *
  * Self-contained: a unique temp SQLite file (never the repo's
- * food-rescue.db), test-only ADMIN_EMAIL/ADMIN_PASSWORD/JWT_SECRET set in
- * process.env before bootstrap (process env wins over backend/.env in
- * @nestjs/config), no fixed port (supertest binds the http server itself),
- * temp DB removed in afterAll. Secrets are random per run and never
- * printed.
+ * food-rescue.db), test-only ADMIN/DRIVER credentials and a random
+ * JWT_SECRET in process.env before bootstrap, no fixed port, temp DB
+ * removed in afterAll. Secrets are random per run and never printed.
  *
  * ── Step 4 exclusions (known defects, deliberately NOT asserted) ──────
  * 1. analytics impact-metric.repository.ts getAggregateMetrics() reads
@@ -31,8 +36,9 @@ import { AppModule } from '../../src/app.module';
  *    assertion until Step 4 fixes the alias bug.
  * 2. There is no delivery → impact subscriber: public impact totals only
  *    change via the explicit POST /api/impact below, so the flow records
- *    impact manually. Once Step 4 wires DeliveryCompleted → impact, this
- *    explicit call should be dropped and totals asserted automatically.
+ *    impact manually (as an ADMIN token, per Step 3 RBAC). Once Step 4
+ *    wires DeliveryCompleted → impact, this explicit call should be
+ *    dropped and totals asserted automatically.
  * 3. docker-compose healthchecks target /health which no controller
  *    serves — unrelated to this flow, out of scope here.
  *
@@ -42,14 +48,31 @@ import { AppModule } from '../../src/app.module';
 
 const HOUR = 3_600_000;
 
-describe('Happy path E2E (/api prefix)', () => {
+async function login(
+  http: ReturnType<typeof request>,
+  email: string,
+  password: string,
+): Promise<string> {
+  const res = await http
+    .post('/api/auth/login')
+    .send({ email, password })
+    .expect(200);
+  return res.body.accessToken as string;
+}
+
+describe('Happy path E2E (/api prefix, Step 3 roles)', () => {
   let app: INestApplication;
   let http: ReturnType<typeof request>;
   let tempDir: string;
   let dbPath: string;
   let adminToken: string;
+  let driverToken: string;
+  let donorToken: string;
+  let recipientToken: string;
 
   const uuid = () => randomUUID();
+  const donorPassword = `donor-${randomBytes(9).toString('hex')}`;
+  const recipientPassword = `recip-${randomBytes(9).toString('hex')}`;
 
   beforeAll(async () => {
     tempDir = mkdtempSync(join(tmpdir(), 'frn-e2e-'));
@@ -62,6 +85,8 @@ describe('Happy path E2E (/api prefix)', () => {
     process.env.JWT_SECRET = randomBytes(32).toString('hex');
     process.env.ADMIN_EMAIL = 'e2e-admin@foodrescue.test';
     process.env.ADMIN_PASSWORD = `e2e-${randomBytes(9).toString('hex')}`;
+    process.env.DRIVER_EMAIL = 'e2e-driver@foodrescue.test';
+    process.env.DRIVER_PASSWORD = `drv-${randomBytes(9).toString('hex')}`;
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -69,7 +94,7 @@ describe('Happy path E2E (/api prefix)', () => {
 
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api'); // mirrors src/main.ts
-    await app.init(); // runs Auth/Trust bootstrap (seed admin + verifier)
+    await app.init(); // runs Auth/Trust bootstrap (seed admin + driver + verifier)
 
     http = request(app.getHttpServer());
   });
@@ -92,6 +117,14 @@ describe('Happy path E2E (/api prefix)', () => {
     adminToken = res.body.accessToken;
   });
 
+  it('seeds the demo driver account and logs in (200)', async () => {
+    driverToken = await login(
+      http,
+      process.env.DRIVER_EMAIL!,
+      process.env.DRIVER_PASSWORD!,
+    );
+  });
+
   it('rejects the unprefixed route (/auth/login → 404) proving the global /api prefix', async () => {
     await http
       .post('/auth/login')
@@ -99,33 +132,44 @@ describe('Happy path E2E (/api prefix)', () => {
       .expect(404);
   });
 
-  it('walks the full donor→recipient→logistics→impact journey', async () => {
-    // 1. Register donor (201)
+  it('walks the full donor→recipient→logistics→impact journey with legitimate roles', async () => {
+    // 1. Register donor (201) — provisions its auth account (Step 3)
     const donorRes = await http
       .post('/api/donors')
       .send({
         name: 'E2E Supermarket',
         contactEmail: 'ops@e2e-super.example.test',
+        password: donorPassword,
         businessLicense: 'E2E-LICENSE',
       })
       .expect(201);
     const donorId = donorRes.body.id as string;
     expect(donorRes.body.status).toBe('PENDING');
 
-    // 2. Register recipient (201)
+    // 1b. Login as the new donor
+    donorToken = await login(http, 'ops@e2e-super.example.test', donorPassword);
+
+    // 2. Register recipient (201) + login
     const recipientRes = await http
       .post('/api/recipients')
       .send({
         name: 'E2E Shelter',
         orgType: 'SHELTER',
         contactEmail: 'hello@e2e-shelter.example.test',
+        password: recipientPassword,
       })
       .expect(201);
     const recipientId = recipientRes.body.id as string;
+    recipientToken = await login(
+      http,
+      'hello@e2e-shelter.example.test',
+      recipientPassword,
+    );
 
-    // 3. Create listing (201) — window strictly in the future
+    // 3. Create listing as the DONOR (201) — window strictly in the future
     const listingRes = await http
       .post('/api/listings')
+      .set('Authorization', `Bearer ${donorToken}`)
       .send({
         title: 'E2E bakery surplus',
         donorId,
@@ -142,20 +186,40 @@ describe('Happy path E2E (/api prefix)', () => {
     const listingId = listingRes.body.id as string;
     expect(listingRes.body.status).toBe('AVAILABLE');
 
-    // 4. Recipient claims the listing (200)
+    // 3b. UNVERIFIED recipient may NOT claim yet (BR-02/BR-03)
+    await http
+      .post(`/api/listings/${listingId}/claim`)
+      .set('Authorization', `Bearer ${recipientToken}`)
+      .send({ listingId, recipientId })
+      .expect(403);
+
+    // 3c. ADMIN verifies the recipient; the trust event flips it VERIFIED
+    await http
+      .post('/api/verifications')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        organizationId: recipientId,
+        organizationType: 'RECIPIENT',
+        notes: 'e2e reference check ok',
+      })
+      .expect(200);
+
+    // 4. VERIFIED recipient claims the listing (200)
     const claimRes = await http
       .post(`/api/listings/${listingId}/claim`)
+      .set('Authorization', `Bearer ${recipientToken}`)
       .send({ listingId, recipientId })
       .expect(200);
     expect(claimRes.body.status).toBe('CLAIMED');
     expect(claimRes.body.claimedBy).toBe(recipientId);
 
-    // 5. Create distribution run for the claimed listing (201)
+    // 5. DRIVER creates a distribution run for the claimed listing (201)
     const runRes = await http
       .post('/api/distribution-runs')
+      .set('Authorization', `Bearer ${driverToken}`)
       .send({
         name: 'E2E delivery run',
-        driverId: uuid(),
+        driverId: SYSTEM_DEMO_DRIVER_ID,
         listingIds: [listingId],
         scheduledPickup: new Date(Date.now() + 2 * HOUR).toISOString(),
       })
@@ -163,30 +227,40 @@ describe('Happy path E2E (/api prefix)', () => {
     const runId = runRes.body.id as string;
     expect(runRes.body.status).toBe('SCHEDULED');
 
-    // 6. Confirm pickup (200) — donor subscriber flips the listing
+    // 6. Pickup (200) — assigned DRIVER confirms the donor-side handover
     const pickupRes = await http
       .post(`/api/distribution-runs/${runId}/confirm-pickup`)
+      .set('Authorization', `Bearer ${driverToken}`)
       .send({})
       .expect(200);
     expect(pickupRes.body.status).toBe('IN_TRANSIT');
 
-    // 7. Confirm delivery (200) — listing should become DISTRIBUTED
+    // 6b. The DONOR may not confirm delivery — that is the receipt side
+    await http
+      .post(`/api/distribution-runs/${runId}/confirm-delivery`)
+      .set('Authorization', `Bearer ${donorToken}`)
+      .send({})
+      .expect(403);
+
+    // 7. RECIPIENT (claiming party) confirms delivery (200)
     const deliveryRes = await http
       .post(`/api/distribution-runs/${runId}/confirm-delivery`)
+      .set('Authorization', `Bearer ${recipientToken}`)
       .send({})
       .expect(200);
     expect(deliveryRes.body.status).toBe('DELIVERED');
 
     const listingAfter = await http
       .get(`/api/listings/${listingId}`)
+      .set('Authorization', `Bearer ${donorToken}`)
       .expect(200);
     expect(listingAfter.body.status).toBe('DISTRIBUTED');
 
-    // 8. Explicit impact recording (201). Step 4 exclusion #2: today
-    //    nothing records impact automatically on delivery, so the test
-    //    posts it as the demo flow does.
+    // 8. Explicit impact recording (201) by ADMIN. Step 4 exclusion #2:
+    //    today nothing records impact automatically on delivery.
     await http
       .post('/api/impact')
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({
         donorId,
         recipientId,
@@ -196,17 +270,17 @@ describe('Happy path E2E (/api prefix)', () => {
       })
       .expect(201);
 
-    // 9. Public dashboard reflects the meals saved (200).
-    //    Step 4 exclusion #1: totalKgDelivered is NOT asserted — the
-    //    repository alias bug keeps it at 0 until Step 4 fixes it.
+    // 9. Public dashboard reflects the meals saved (200) WITHOUT a token
+    //    (FR-IA-01). Step 4 exclusion #1: totalKgDelivered not asserted.
     const publicRes = await http.get('/api/impact/public').expect(200);
     expect(publicRes.body.totalMealsSaved).toBeGreaterThan(0);
     expect(publicRes.body.totalMealsSaved).toBeGreaterThanOrEqual(120);
     expect(publicRes.body.totalCo2Avoided).toBeGreaterThanOrEqual(310.5);
 
-    // 10. Recipient impact view via donor-context ACL read (200)
+    // 10. Recipient impact view with the recipient's own token (200)
     const recipientImpact = await http
       .get(`/api/recipients/${recipientId}/impact`)
+      .set('Authorization', `Bearer ${recipientToken}`)
       .expect(200);
     expect(recipientImpact.body.recipientId).toBe(recipientId);
     expect(recipientImpact.body.totalMealsSaved).toBeGreaterThanOrEqual(120);

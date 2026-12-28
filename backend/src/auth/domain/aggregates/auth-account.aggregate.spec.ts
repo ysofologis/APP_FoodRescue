@@ -136,7 +136,7 @@ describe('AuthAccountAggregate (auth context)', () => {
 
 describe('Role (value object)', () => {
   it('exposes the RBAC vocabulary (FR-CC-02)', () => {
-    expect(ROLE_VALUES).toEqual(['DONOR', 'RECIPIENT', 'VERIFIER', 'ADMIN']);
+    expect(ROLE_VALUES).toEqual(['DONOR', 'RECIPIENT', 'DRIVER', 'VERIFIER', 'ADMIN']);
     expect(Role.ADMIN).toBe('ADMIN');
   });
 });
