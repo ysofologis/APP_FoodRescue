@@ -27,7 +27,15 @@ export class LoginPage {
     this.auth.login(this.email, this.password).subscribe((res) => {
       this.submitting.set(false);
       if (res) {
-        this.router.navigate(['/']);
+        // Step 3: land each role on its own dashboard; staff/verifier
+        // and anyone else start from the public transparency page.
+        const landing =
+          res.role === 'DONOR'
+            ? ['/donor']
+            : res.role === 'RECIPIENT'
+              ? ['/recipient']
+              : ['/impact'];
+        this.router.navigate(landing);
       } else {
         this.error.set('Invalid email or password');
       }

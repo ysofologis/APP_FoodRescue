@@ -1,8 +1,9 @@
 <div class="register-card">
   <h2>Register as a Donor</h2>
   <p class="hint">
-    Create your donor organization. Once a platform operator provisions
-    an auth account, you'll use the contact email below to log in.
+    Create your donor organization. A sign-in account is provisioned for
+    you automatically — use the contact email and password below to log
+    in right after registering.
   </p>
   <form (ngSubmit)="submit()" #f="ngForm" class="form-grid">
     <label>
@@ -12,6 +13,10 @@
     <label>
       Contact email
       <input type="email" name="contactEmail" [(ngModel)]="model.contactEmail" required />
+    </label>
+    <label>
+      Password
+      <input type="password" name="password" [(ngModel)]="model.password" required minlength="8" maxlength="128" autocomplete="new-password" />
     </label>
     <label>
       Contact phone
@@ -33,9 +38,8 @@
   @if (lastResult(); as r) {
     <p class="success">
       Donor created: <code>{{ r.id }}</code>. Status: {{ r.status }}.
-      Auth-account provisioning is not yet wired on the backend, so this
-      organization can't sign in until a platform operator creates the
-      auth account.
+      Your sign-in account was provisioned at the same time — you can
+      log in now with the email and password above.
     </p>
     <p><a routerLink="/login">Go to login</a></p>
   }

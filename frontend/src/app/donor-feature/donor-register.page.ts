@@ -21,6 +21,7 @@ export class DonorRegisterPage {
   model = {
     name: '',
     contactEmail: '',
+    password: '',
     contactPhone: '',
     address: '',
     businessLicense: '',
@@ -32,6 +33,7 @@ export class DonorRegisterPage {
     const dto: RegisterDonorDto = {
       name: this.model.name,
       contactEmail: this.model.contactEmail,
+      password: this.model.password,
       contactPhone: this.model.contactPhone || undefined,
       address: this.model.address || undefined,
       businessLicense: this.model.businessLicense || undefined,

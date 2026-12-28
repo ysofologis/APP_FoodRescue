@@ -2,7 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap, catchError, of } from 'rxjs';
 
-export type Role = 'DONOR' | 'RECIPIENT' | 'VERIFIER' | 'ADMIN';
+export type Role = 'DONOR' | 'RECIPIENT' | 'DRIVER' | 'VERIFIER' | 'ADMIN';
 
 export interface LoginResponse {
   accessToken: string;

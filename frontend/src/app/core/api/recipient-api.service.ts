@@ -6,6 +6,8 @@ export interface RegisterRecipientDto {
   name: string;
   orgType: string;
   contactEmail: string;
+  /** Required since Step 3: registration provisions the auth account. */
+  password: string;
   contactPhone?: string;
   address?: string;
   legalDocsRef?: string;

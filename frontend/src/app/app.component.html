@@ -2,8 +2,12 @@
   <a class="brand" routerLink="/">🍎 Food Rescue</a>
   <nav>
     <a routerLink="/impact">Public impact</a>
-    <a routerLink="/donor">Donor</a>
-    <a routerLink="/recipient">Recipient</a>
+    @if (auth.role() === 'DONOR') {
+      <a routerLink="/donor">Donor</a>
+    }
+    @if (auth.role() === 'RECIPIENT') {
+      <a routerLink="/recipient">Recipient</a>
+    }
     @if (auth.isAuthenticated()) {
       <span class="who">{{ auth.role() }} · {{ auth.linkedId() }}</span>
       <button type="button" (click)="logout()">Log out</button>
