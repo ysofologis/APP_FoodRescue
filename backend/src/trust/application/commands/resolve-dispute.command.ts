@@ -2,6 +2,7 @@ import { CommandHandler, ICommandHandler, EventBus } from '@nestjs/cqrs';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { DisputeAggregate } from '../../domain/aggregates/dispute.aggregate';
 import { DisputeRepository } from '../../domain/repositories/dispute.repository';
+import { DisputeResolutionService } from '../../domain/services/dispute-resolution.service';
 
 export class ResolveDisputeCommand {
   constructor(
@@ -22,8 +23,21 @@ export class ResolveDisputeCommandHandler
   ) {}
 
   async execute(command: ResolveDisputeCommand): Promise<DisputeAggregate> {
-    if (!command.resolution || command.resolution.trim().length < 3) {
-      throw new BadRequestException('Resolution must be at least 3 characters');
+    // Step 4 defect fix (documented rule mismatch): the domain service
+    // required a >= 10-character resolution but was never called, while
+    // this handler applied its own weaker >= 3 check. The service is now
+    // the single source of the resolution-content rule; violations
+    // surface as 400 (transport mapping) instead of bypassing the domain.
+    try {
+      DisputeResolutionService.validateResolution(
+        command.disputeId,
+        command.resolution,
+        command.resolvedBy,
+      );
+    } catch (err) {
+      throw new BadRequestException(
+        err instanceof Error ? err.message : 'Invalid resolution',
+      );
     }
 
     const dispute = await this.disputes.findById(command.disputeId);

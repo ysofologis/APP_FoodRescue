@@ -13,11 +13,11 @@ import { expectEvent } from '../../../shared/kernel/domain-event-test-utils';
  * Lifecycle asserted: OPEN --resolve()--> RESOLVED, with re-resolve and
  * resolve-after-open-only guards.
  *
- * Finding (owner/Step 4): DisputeResolutionService demands a resolution
- * of >= 10 characters, but ResolveDisputeCommand — the only caller in the
- * request path — applies its own >= 3 check and never invokes the service.
- * The domain service is currently dead code; its rule and the command's
- * rule disagree. Both are pinned by tests below.
+ * Findings (Step 4 update): DisputeResolutionService is now the single
+ * source of the resolution-content rule — ResolveDisputeCommand calls
+ * validateResolution() and maps violations to BadRequest, replacing the
+ * old weaker >= 3 check that made the service dead code. The >= 10
+ * threshold below is therefore also the effective HTTP rule.
  */
 
 const HOUR = 3_600_000;
