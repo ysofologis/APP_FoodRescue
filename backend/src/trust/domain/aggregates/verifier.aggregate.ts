@@ -1,6 +1,7 @@
 import { Entity, PrimaryColumn, PrimaryGeneratedColumn, Column, OneToMany } from 'typeorm';
 import { v4 as uuid } from 'uuid';
 import { VerificationCompletedEvent } from '../events/verification-completed.event';
+import { VerifierCreatedEvent } from '../events/verifier-created.event';
 
 @Entity('verifiers')
 export class VerifierAggregate {
@@ -26,7 +27,7 @@ export class VerifierAggregate {
     name: string,
     role: string,
     permissions: string[] = [],
-  ): [VerifierAggregate, any] {
+  ): [VerifierAggregate, VerifierCreatedEvent] {
     const verifier = new VerifierAggregate();
     verifier.id = uuid();
     verifier.name = name;
@@ -34,7 +35,12 @@ export class VerifierAggregate {
     verifier.active = true;
     verifier.permissions = permissions;
 
-    return [verifier, { type: 'verifier.created', verifierId: verifier.id }];
+    // Step 4 fix: real event class instead of the placeholder
+    // `{ type: 'verifier.created' }` object literal.
+    return [
+      verifier,
+      new VerifierCreatedEvent(verifier.id, verifier.name, verifier.role),
+    ];
   }
 
   deactivate(): void {

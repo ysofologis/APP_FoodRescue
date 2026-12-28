@@ -3,7 +3,6 @@ import { EventsHandler, IEventHandler, EventBus } from '@nestjs/cqrs';
 
 import { DeliveryCompletedEvent } from '../../../logistics/domain/events/delivery-completed.event';
 import { ImpactMetricAggregate } from '../../domain/aggregates/impact-metric.aggregate';
-import { ImpactRecordedEvent } from '../../domain/events/impact-recorded.event';
 import { ImpactMetricRepository } from '../../domain/repositories/impact-metric.repository';
 import {
   DeliveredListingReadPort,
@@ -68,22 +67,13 @@ export class DeliveryImpactSubscriber
         continue;
       }
 
-      const [metric] = ImpactMetricAggregate.fromDeliveredKg(
+      const [metric, recorded] = ImpactMetricAggregate.fromDeliveredKg(
         info.donorId,
         info.recipientId,
         info.quantityValue,
       );
       await this.metrics.save(metric);
-      this.events.publish(
-        new ImpactRecordedEvent(
-          metric.id,
-          metric.donorId,
-          metric.recipientId,
-          metric.mealsSaved,
-          Number(metric.co2KgAvoided),
-          Number(metric.kgDelivered),
-        ) as object,
-      );
+      this.events.publish(recorded as object);
     }
   }
 }

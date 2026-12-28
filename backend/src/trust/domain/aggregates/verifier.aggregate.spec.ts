@@ -5,6 +5,7 @@ import {
   VerifierAuditEntry,
 } from './verifier.aggregate';
 import { VerificationCompletedEvent } from '../events/verification-completed.event';
+import { VerifierCreatedEvent } from '../events/verifier-created.event';
 import { VerificationStatus } from '../value-objects/verification-status.vo';
 import { TrustValidationService } from '../services/trust-validation.service';
 import {
@@ -24,9 +25,9 @@ import {
  *  - activate()/deactivate() flip availability; addPermission()/
  *    removePermission() keep the permission set idempotent.
  *
- * Findings locked as-is (Step 4 / owner):
- *  - Verifier.create() returns a placeholder object event
- *    `{ type: 'verifier.created' }`, not a DomainEvent class.
+ * Findings (Step 4 update):
+ *  - Verifier.create() returned a placeholder object event until Step 4;
+ *    it now returns the real VerifierCreatedEvent class (fix below).
  *  - The aggregate never populates `auditEntries`; auditing lives in the
  *    VerificationAuditSubscriber (application layer) writing
  *    VerifierAuditEntry rows directly (FR-CC-01 partial).
@@ -46,12 +47,11 @@ describe('VerifierAggregate (trust context)', () => {
       expect(verifier.role).toBe('VERIFIER');
       expect(verifier.active).toBe(true);
       expect(verifier.permissions).toEqual(['verify-organization']);
-      // placeholder event today, not a class — see findings above
-      const created = expectObjectEvent<{ type: string; verifierId: string }>(
-        event,
-        'verifier.created',
-      );
+      // Step 4 fix: real event class, no longer a placeholder literal.
+      const created = expectEvent(event, VerifierCreatedEvent);
       expect(created.verifierId).toBe(verifier.id);
+      expect(created.name).toBe('Maria Verifier');
+      expect(created.role).toBe('VERIFIER');
     });
 
     it('defaults permissions to an empty list', () => {

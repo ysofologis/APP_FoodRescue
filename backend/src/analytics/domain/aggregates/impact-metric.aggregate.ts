@@ -1,5 +1,6 @@
 import { Entity, PrimaryColumn, PrimaryGeneratedColumn, Column } from 'typeorm';
 import { v4 as uuid } from 'uuid';
+import { ImpactRecordedEvent } from '../events/impact-recorded.event';
 
 @Entity('impact_metrics')
 export class ImpactMetricAggregate {
@@ -42,7 +43,7 @@ export class ImpactMetricAggregate {
     co2KgAvoided: number,
     kgDelivered: number,
     nutritionalSummary?: Record<string, unknown>,
-  ): [ImpactMetricAggregate, any] {
+  ): [ImpactMetricAggregate, ImpactRecordedEvent] {
     const metric = new ImpactMetricAggregate();
     metric.id = uuid();
     metric.donorId = donorId;
@@ -54,7 +55,21 @@ export class ImpactMetricAggregate {
     metric.recordedAt = new Date();
     metric.status = 'ACTIVE';
 
-    return [metric, { type: 'impact.recorded', metricId: metric.id }];
+    // Step 4 fix: real event class instead of the placeholder
+    // `{ type: 'impact.recorded', metricId }` object literal. The
+    // handler previously published the class itself; now the aggregate
+    // is the single source of the event (handler publishes this one).
+    return [
+      metric,
+      new ImpactRecordedEvent(
+        metric.id,
+        metric.donorId,
+        metric.recipientId,
+        metric.mealsSaved,
+        Number(metric.co2KgAvoided),
+        Number(metric.kgDelivered),
+      ),
+    ];
   }
 
   /**

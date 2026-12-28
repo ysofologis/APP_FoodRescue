@@ -2,7 +2,6 @@ import { CommandHandler, ICommandHandler, EventBus } from '@nestjs/cqrs';
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { ImpactMetricAggregate } from '../../domain/aggregates/impact-metric.aggregate';
 import { ImpactMetricRepository } from '../../domain/repositories/impact-metric.repository';
-import { ImpactRecordedEvent } from '../../domain/events/impact-recorded.event';
 
 export class RecordImpactCommand {
   constructor(
@@ -36,7 +35,7 @@ export class RecordImpactCommandHandler
       throw new BadRequestException('kgDelivered must be >= 0');
     }
 
-    const [metric] = ImpactMetricAggregate.create(
+    const [metric, event] = ImpactMetricAggregate.create(
       command.donorId,
       command.recipientId,
       command.mealsSaved,
@@ -46,16 +45,9 @@ export class RecordImpactCommandHandler
     );
 
     await this.metrics.save(metric);
-    this.events.publish(
-      new ImpactRecordedEvent(
-        metric.id,
-        metric.donorId,
-        metric.recipientId,
-        metric.mealsSaved,
-        Number(metric.co2KgAvoided),
-        Number(metric.kgDelivered),
-      ) as object,
-    );
+    // Step 4: publish the aggregate-returned event (the aggregate now
+    // returns the real ImpactRecordedEvent class, not a placeholder).
+    this.events.publish(event as object);
     return metric;
   }
 }

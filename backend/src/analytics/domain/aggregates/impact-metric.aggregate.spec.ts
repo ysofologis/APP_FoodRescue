@@ -4,7 +4,7 @@ import { ImpactMetricAggregate } from './impact-metric.aggregate';
 import { ImpactRecordedEvent } from '../events/impact-recorded.event';
 import { ImpactPeriod } from '../value-objects/impact-period.vo';
 import { AnalyticsValidationService } from '../services/analytics-validation.service';
-import { expectObjectEvent } from '../../../shared/kernel/domain-event-test-utils';
+import { expectObjectEvent, expectEvent } from '../../../shared/kernel/domain-event-test-utils';
 
 /**
  * Unit tests for the ImpactMetric aggregate + analytics domain pieces
@@ -15,9 +15,9 @@ import { expectObjectEvent } from '../../../shared/kernel/domain-event-test-util
  *    Step 4 ADDED fromDeliveredKg(), which derives meals (÷0.45 kg/meal)
  *    and CO₂e (×2.5 kg/kg) inside the domain and tags the metric with
  *    derivedFromKg (pinned in delivery-impact.subscriber.spec.ts).
- *  - Its second return value is a placeholder `{ type: 'impact.recorded' }`,
- *    NOT the ImpactRecordedEvent class; the real event is published by
- *    RecordImpactCommandHandler (application layer).
+ *  - Its second return value was a placeholder `{ type: 'impact.recorded' }`
+ *    until Step 4; create() now returns the real ImpactRecordedEvent class
+ *    and the handler publishes the aggregate's event.
  *  - No accumulation/merge behaviour exists on the aggregate: totals are
  *    computed by SQL SUM in the repository (the totalKgDelivered alias
  *    bug there was FIXED in Step 4).
@@ -77,7 +77,7 @@ describe('ImpactMetricAggregate (analytics context)', () => {
       ).toThrow('Meals saved cannot be negative');
     });
 
-    it('returns a placeholder impact.recorded object-event (class event published by the handler instead)', () => {
+    it('returns the real ImpactRecordedEvent class (Step 4 placeholder-event fix)', () => {
       const [metric, event] = ImpactMetricAggregate.create(
         donorId,
         recipientId,
@@ -85,11 +85,13 @@ describe('ImpactMetricAggregate (analytics context)', () => {
         84,
         34,
       );
-      const recorded = expectObjectEvent<{ type: string; metricId: string }>(
-        event,
-        'impact.recorded',
-      );
+      const recorded = expectEvent(event, ImpactRecordedEvent);
       expect(recorded.metricId).toBe(metric.id);
+      expect(recorded.donorId).toBe(donorId);
+      expect(recorded.recipientId).toBe(recipientId);
+      expect(recorded.mealsSaved).toBe(120);
+      expect(recorded.co2KgAvoided).toBe(84);
+      expect(recorded.kgDelivered).toBe(34);
     });
   });
 });
