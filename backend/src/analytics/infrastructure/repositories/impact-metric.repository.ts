@@ -39,6 +39,10 @@ ImpactMetricRepositoryImpl extends ImpactMetricRepoPort {
     totalCo2Avoided: number;
     totalKgDelivered: number;
   }> {
+    // Step 4 defect fix: the third column is aliased totalKgDelivered,
+    // so the raw row key is `totalKgDelivered`, NOT `kgDelivered`. The
+    // old code read result.kgDelivered (undefined → NaN → 0), which made
+    // GET /api/impact/public always report totalKgDelivered: 0.
     const result = await this.repo
       .createQueryBuilder('metric')
       .select('SUM(metric.mealsSaved)', 'totalMealsSaved')
@@ -49,7 +53,7 @@ ImpactMetricRepositoryImpl extends ImpactMetricRepoPort {
     return {
       totalMealsSaved: parseInt(result.totalMealsSaved, 10) || 0,
       totalCo2Avoided: parseFloat(result.totalCo2Avoided) || 0,
-      totalKgDelivered: parseFloat(result.kgDelivered) || 0,
+      totalKgDelivered: parseFloat(result.totalKgDelivered) || 0,
     };
   }
 }

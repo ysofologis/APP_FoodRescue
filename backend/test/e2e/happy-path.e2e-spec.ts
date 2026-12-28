@@ -28,19 +28,17 @@ import { SYSTEM_DEMO_DRIVER_ID } from '../../src/shared/config/system-ids';
  * JWT_SECRET in process.env before bootstrap, no fixed port, temp DB
  * removed in afterAll. Secrets are random per run and never printed.
  *
- * ── Step 4 exclusions (known defects, deliberately NOT asserted) ──────
- * 1. analytics impact-metric.repository.ts getAggregateMetrics() reads
- *    result.kgDelivered instead of the aliased totalKgDelivered, so the
- *    public totalKgDelivered always reports 0. We assert only
- *    totalMealsSaved / totalCo2Avoided here; DO NOT add a kg > 0
- *    assertion until Step 4 fixes the alias bug.
- * 2. There is no delivery → impact subscriber: public impact totals only
- *    change via the explicit POST /api/impact below, so the flow records
- *    impact manually (as an ADMIN token, per Step 3 RBAC). Once Step 4
- *    wires DeliveryCompleted → impact, this explicit call should be
- *    dropped and totals asserted automatically.
- * 3. docker-compose healthchecks target /health which no controller
- *    serves — unrelated to this flow, out of scope here.
+ * ── Step 4 defect status ─────────────────────────────────────────────
+ * 1. FIXED: getAggregateMetrics() read result.kgDelivered instead of the
+ *    aliased totalKgDelivered, so GET /api/impact/public always reported
+ *    totalKgDelivered: 0. The alias bug is fixed; the kg total is now
+ *    asserted below.
+ * 2. DeliveryCompleted → impact reflection is wired by the analytics
+ *    DeliveryImpactSubscriber (see later Step 4 commit); until that is
+ *    in place this flow still records impact explicitly via
+ *    POST /api/impact (admin backfill).
+ * 3. /health is now served by a minimal HealthController and the compose
+ *    healthchecks target it (separate Step 4 commit; not exercised here).
  *
  * The listing is expected to reach DISTRIBUTED via the committed
  * cross-context subscribers (pickup/delivery → donor context).
@@ -256,8 +254,7 @@ describe('Happy path E2E (/api prefix, Step 3 roles)', () => {
       .expect(200);
     expect(listingAfter.body.status).toBe('DISTRIBUTED');
 
-    // 8. Explicit impact recording (201) by ADMIN. Step 4 exclusion #2:
-    //    today nothing records impact automatically on delivery.
+    // 8. Explicit impact recording (201) by ADMIN (backfill tool).
     await http
       .post('/api/impact')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -270,12 +267,14 @@ describe('Happy path E2E (/api prefix, Step 3 roles)', () => {
       })
       .expect(201);
 
-    // 9. Public dashboard reflects the meals saved (200) WITHOUT a token
-    //    (FR-IA-01). Step 4 exclusion #1: totalKgDelivered not asserted.
+    // 9. Public dashboard reflects the totals (200) WITHOUT a token
+    //    (FR-IA-01). Step 4 regression pin: totalKgDelivered is no
+    //    longer stuck at 0 despite 10 kg recorded (SUM alias bug).
     const publicRes = await http.get('/api/impact/public').expect(200);
     expect(publicRes.body.totalMealsSaved).toBeGreaterThan(0);
     expect(publicRes.body.totalMealsSaved).toBeGreaterThanOrEqual(120);
     expect(publicRes.body.totalCo2Avoided).toBeGreaterThanOrEqual(310.5);
+    expect(publicRes.body.totalKgDelivered).toBeGreaterThanOrEqual(10);
 
     // 10. Recipient impact view with the recipient's own token (200)
     const recipientImpact = await http
