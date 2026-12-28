@@ -19,9 +19,11 @@ export function expectEvent<T>(
 }
 
 /**
- * For placeholder object-events some factories still return
- * (e.g. `{ type: 'verifier.created' }` — Step 4 gap: no event class):
- * asserts the type tag and returns the payload for field checks.
+ * Asserts a placeholder object-event of the legacy shape (type tag +
+ * payload). Step 4 removed the last in-repo placeholders
+ * (verifier.created / impact.recorded are now real event classes);
+ * retained for regression tests should a factory ever regress to a
+ * literal.
  */
 export function expectObjectEvent<T extends Record<string, unknown>>(
   event: unknown,
@@ -35,7 +37,9 @@ export function expectObjectEvent<T extends Record<string, unknown>>(
 
 /**
  * Assert a void behaviour method emitted nothing (transitions that are
- * event-less today; several are documented Step 4 gaps).
+ * event-less by decision — see docs/STEP4-DOMAIN-GAPS-REPORT.md §5:
+ * Donor.verify/suspend and DistributionRun.cancel remain event-less in
+ * the demo scope; all FoodListing transitions now emit).
  */
 export function expectNoEventEmitted(result: unknown): void {
   expect(result).toBeUndefined();
