@@ -1,5 +1,5 @@
 <div class="register-card">
-  <h2>Register as a Recipient Organization</h2>
+  <h1>Register as a Recipient Organization</h1>
   <p class="hint">
     Create your recipient organization. Once verified, you'll be able
     to claim donations from the marketplace.
@@ -39,9 +39,9 @@
       {{ submitting() ? 'Registering…' : 'Register' }}
     </button>
   </form>
-  @if (error()) { <p class="error">{{ error() }}</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (lastResult(); as r) {
-    <p class="success">
+    <p class="success" role="status">
       Recipient created: <code>{{ r.id }}</code>. Status: {{ r.status }}.
       A platform operator will verify the organization. Auth-account
       provisioning is not yet wired on the backend.

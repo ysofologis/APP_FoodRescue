@@ -1,10 +1,10 @@
 <div class="donor-dashboard">
-  <h2>Donor Dashboard</h2>
+  <h1>Donor Dashboard</h1>
   <p class="context-label">Bounded Context: Donor Management</p>
 
   @if (donorId(); as id) {
     <section class="card">
-      <h3>Your impact</h3>
+      <h2>Your impact</h2>
       @if (impact(); as i) {
         <div class="stats">
           <div><span class="num">{{ i.totalMealsSaved | number }}</span><span class="caption">meals saved</span></div>
@@ -19,15 +19,19 @@
     </section>
 
     <section class="card">
-      <h3>Your listings</h3>
+      <h2>Your listings</h2>
       @if (listingsError()) {
         <p class="error">{{ listingsError() }}</p>
       } @else if (listings().length === 0) {
         <p>No listings yet. Publish one below.</p>
       } @else {
         <table>
+          <caption>
+            Your listings — title, category, quantity, status and pickup
+            window
+          </caption>
           <thead>
-            <tr><th>Title</th><th>Category</th><th>Qty</th><th>Status</th><th>Pickup window</th></tr>
+            <tr><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Qty</th><th scope="col">Status</th><th scope="col">Pickup window</th></tr>
           </thead>
           <tbody>
             @for (l of listings(); track l.id) {

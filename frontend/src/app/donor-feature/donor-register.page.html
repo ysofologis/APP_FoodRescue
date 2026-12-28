@@ -1,5 +1,5 @@
 <div class="register-card">
-  <h2>Register as a Donor</h2>
+  <h1>Register as a Donor</h1>
   <p class="hint">
     Create your donor organization. Once a platform operator provisions
     an auth account, you'll use the contact email below to log in.
@@ -29,9 +29,9 @@
       {{ submitting() ? 'Registering…' : 'Register' }}
     </button>
   </form>
-  @if (error()) { <p class="error">{{ error() }}</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (lastResult(); as r) {
-    <p class="success">
+    <p class="success" role="status">
       Donor created: <code>{{ r.id }}</code>. Status: {{ r.status }}.
       Auth-account provisioning is not yet wired on the backend, so this
       organization can't sign in until a platform operator creates the

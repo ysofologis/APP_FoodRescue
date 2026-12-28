@@ -1,5 +1,5 @@
 <div class="login-card">
-  <h2>Food Rescue — Sign in</h2>
+  <h1>Food Rescue — Sign in</h1>
   <p class="hint">Sign in with the email/password registered for your organization.</p>
   <form (ngSubmit)="submit()">
     <label>
@@ -28,7 +28,7 @@
     </button>
   </form>
   @if (error()) {
-    <p class="error">{{ error() }}</p>
+    <p class="error" role="alert">{{ error() }}</p>
   }
   <p class="footer">
     Don't have an account?
