@@ -639,6 +639,11 @@ describe('Auth & RBAC E2E (Step 3)', () => {
       await http.get('/api/impact/public').expect(200);
     });
 
+    it('GET /api/health → 200 with no token (Step 4: compose healthcheck target exists)', async () => {
+      const res = await http.get('/api/health').expect(200);
+      expect(res.body.status).toBe('ok');
+    });
+
     it('GET /api/listings requires auth (401) — listings browse is for members', async () => {
       await http.get('/api/listings').expect(401);
     });

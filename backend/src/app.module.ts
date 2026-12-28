@@ -10,6 +10,7 @@ import { LogisticsModule } from './logistics/logistics.module';
 import { TrustModule } from './trust/trust.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AuthModule } from './auth/auth.module';
+import { HealthController } from './shared/presentation/health.controller';
 import { DomainErrorFilter } from './shared/filters/domain-error.filter';
 
 @Module({
@@ -37,6 +38,7 @@ import { DomainErrorFilter } from './shared/filters/domain-error.filter';
     AnalyticsModule,
     AuthModule,
   ],
+  controllers: [HealthController],
   providers: [
     {
       provide: APP_FILTER,
