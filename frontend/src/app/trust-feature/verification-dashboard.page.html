@@ -1,0 +1,159 @@
+<div class="trust-page">
+  <h1>Trust &amp; Verification</h1>
+  <p class="context-label">Bounded Context: Trust &amp; Verification (FR-TV-01/02/03) — staff only</p>
+
+  @if (loadError()) { <p class="error" role="alert">{{ loadError() }}</p> }
+  @if (notice()) { <p class="success" role="status">{{ notice() }}</p> }
+
+  <section class="card">
+    <h2>Organization applications (recipient directory incl. PENDING)</h2>
+    <p><button type="button" (click)="refresh()">Refresh</button></p>
+    @if (applicants().length === 0) {
+      <p>No organization applications on file.</p>
+    } @else {
+      <table>
+        <caption>Pending and processed recipient applications</caption>
+        <thead>
+          <tr>
+            <th scope="col">Organization</th>
+            <th scope="col">Type</th>
+            <th scope="col">Status</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (a of applicants(); track a.id) {
+            <tr>
+              <td>{{ a.name }}<br /><span class="mono">{{ a.id }}</span></td>
+              <td>{{ a.orgType }}</td>
+              <td><span class="status status-{{ a.status.toLowerCase() }}">{{ a.status }}</span></td>
+              <td>
+                @if (a.status === 'PENDING') {
+                  <button
+                    type="button"
+                    [attr.aria-label]="'Verify organization ' + a.name"
+                    [disabled]="busy() === 'verify:' + a.id"
+                    (click)="verify(a.id, 'RECIPIENT')"
+                  >
+                    {{ busy() === 'verify:' + a.id ? 'Working…' : 'Verify' }}
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Verify or blacklist by id</h2>
+    <p class="hint">
+      Donor verification needs the donor UUID (the backend exposes no donor
+      list endpoint); recipients are listed above. The identity used for the
+      audit trail is your token's verifier id.
+    </p>
+    <form (ngSubmit)="verify()">
+      <label>
+        Organization id
+        <input name="orgId" type="text" [(ngModel)]="orgId" placeholder="UUID" />
+      </label>
+      <label>
+        Organization type
+        <select name="orgType" [(ngModel)]="orgType">
+          <option value="DONOR">DONOR</option>
+          <option value="RECIPIENT">RECIPIENT</option>
+        </select>
+      </label>
+      <label>
+        Notes (optional)
+        <input name="notes" type="text" [(ngModel)]="notes" />
+      </label>
+      @if (formErrors().length > 0) {
+        <ul class="error" role="alert">
+          @for (e of formErrors(); track e) { <li>{{ e }}</li> }
+        </ul>
+      }
+      <button type="submit" [disabled]="busy()?.startsWith('verify') === true">
+        Verify organization
+      </button>
+    </form>
+    <form (ngSubmit)="blacklist()">
+      <label>
+        Blacklist reason (3–500 chars)
+        <input name="blacklistReason" type="text" [(ngModel)]="blacklistReason" />
+      </label>
+      <button type="submit" class="danger" [disabled]="busy()?.startsWith('blacklist') === true">
+        Blacklist / suspend organization
+      </button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Dispute queue (open)</h2>
+    @if (disputes().length === 0) {
+      <p>No open disputes.</p>
+    } @else {
+      <table>
+        <caption>Open disputes awaiting resolution</caption>
+        <thead>
+          <tr>
+            <th scope="col">Dispute</th>
+            <th scope="col">Listing</th>
+            <th scope="col">Reason</th>
+            <th scope="col">Opened</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of disputes(); track d.id) {
+            <tr>
+              <td class="mono">{{ d.id }}</td>
+              <td class="mono">{{ d.listingId }}</td>
+              <td>{{ d.reason }}</td>
+              <td>{{ d.openedAt | date: 'short' }}</td>
+              <td>
+                @if (canResolve(d) && resolvingId() !== d.id) {
+                  <button type="button" [attr.aria-label]="'Resolve dispute ' + d.id" (click)="openResolve(d)">
+                    Resolve
+                  </button>
+                } @else if (resolvingId() === d.id) {
+                  <form (ngSubmit)="resolve(d.id)" class="inline-resolve">
+                    <label>
+                      Resolution (≥10 chars)
+                      <input name="resolution" type="text" [(ngModel)]="resolution" />
+                    </label>
+                    @if (resolveErrors().length > 0) {
+                      <ul class="error" role="alert">
+                        @for (e of resolveErrors(); track e) { <li>{{ e }}</li> }
+                      </ul>
+                    }
+                    <button type="submit" [disabled]="busy() === 'resolve:' + d.id">
+                      {{ busy() === 'resolve:' + d.id ? 'Saving…' : 'Submit resolution' }}
+                    </button>
+                    <button type="button" (click)="cancelResolve()">Cancel</button>
+                  </form>
+                } @else {
+                  <span>{{ d.status }}</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Active verifiers</h2>
+    @if (verifiers().length === 0) {
+      <p>No verifier records visible to this account.</p>
+    } @else {
+      <ul>
+        @for (v of verifiers(); track v.id) {
+          <li>{{ v.name }} ({{ v.role }}) — {{ v.active ? 'active' : 'inactive' }}</li>
+        }
+      </ul>
+    }
+  </section>
+</div>
