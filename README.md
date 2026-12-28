@@ -261,9 +261,10 @@ An auth account contains an email, password hash, role, active flag, and a `link
 
 | Role | `linkedId` points to | Capabilities |
 |------|----------------------|--------------|
-| `DONOR` | Donor organization | Donor account; donor-specific route protection is planned |
-| `RECIPIENT` | Recipient organization | Recipient account; recipient-specific route protection is planned |
-| `VERIFIER` | Verifier record | May verify organizations and blacklist accounts |
+| `DONOR` | Donor organization | Creates/edits own listings; confirms pickup (handover side) of runs carrying their listings |
+| `RECIPIENT` | Recipient organization | Claims listings once **verified** (BR-02/BR-03); confirms delivery (receipt side) of runs carrying listings they claimed |
+| `DRIVER` | Driver record | Creates/assigns/cancels distribution runs; confirms pickup/delivery for runs assigned to them |
+| `VERIFIER` | Verifier record | May verify organizations, blacklist, and resolve disputes |
 | `ADMIN` | Platform verifier | Platform operator; implicitly passes role checks |
 
 ### Logging in
@@ -295,11 +296,11 @@ Tokens are signed with `JWT_SECRET`, expire after 24 hours, and contain `sub`, `
 Authorization: Bearer <jwt>
 ```
 
-`JwtAuthGuard` validates the token and attaches its payload to the request. `RolesGuard` then enforces the roles declared by `@Roles(...)`; `ADMIN` is always allowed through a role check.
+`JwtAuthGuard` validates the token, checks that the backing auth account still exists and is active, and attaches the payload to the request. `RolesGuard` then enforces the roles declared by `@Roles(...)`; `ADMIN` is always allowed through a role check. Beyond the guards, ownership/party rules (verified-only claiming, donor-own-listing, run party checks) are enforced inside the use-cases, so a wrong-role or wrong-party actor gets a 403 even if routing changes.
 
 ### Seeded administrator and verifier
 
-On first startup, `AuthBootstrap` idempotently creates an administrator account. `TrustBootstrap` creates the matching platform verifier in the trust context, and the administrator's `linkedId` points to that verifier.
+On first startup, `AuthBootstrap` idempotently creates an administrator account and a demo `DRIVER` account (override with `DRIVER_EMAIL`/`DRIVER_PASSWORD`, or skip with `SEED_DEMO_DRIVER=false`); `TrustBootstrap` creates the matching platform verifier in the trust context, and the administrator's `linkedId` points to that verifier.
 
 Development defaults are:
 
@@ -308,20 +309,21 @@ Email:    admin@foodrescue.local
 Password: admin-pass-123
 ```
 
-Override them with `ADMIN_EMAIL` and `ADMIN_PASSWORD` before the account is first created. The bootstrap does not rotate an existing account's password when these variables change, and there is currently no password-change endpoint.
+Override them with `ADMIN_EMAIL` and `ADMIN_PASSWORD` before the account is first created. The bootstrap does not rotate an existing account's password when these variables change, and there is currently no password-change endpoint (demo scope, see limitations).
 
 ### Frontend authentication flow
 
 The Angular client stores the token, role, and linked ID under the `foodrescue.auth` key in `localStorage`. Its HTTP interceptor adds the bearer token to outgoing requests, and its route guard redirects unauthenticated visitors to `/login`.
 
-The current route guard checks only whether a token is present; it does not yet enforce donor versus recipient role access.
+The route guard is role-aware (`roleGuard('DONOR')`, `roleGuard('RECIPIENT')` in `core/auth/auth.guard.ts`): `/donor` opens for DONOR tokens, `/recipient` for RECIPIENT tokens, and registration pages stay public because registering provisions the account. A wrong-role token after login is redirected to the public impact page.
 
 ### Current authentication limitations
 
 - Donor and recipient registration creates domain records but does **not** provision corresponding auth accounts. There is no self-service signup/login flow for those roles yet.
 - Only `POST /api/verifications` and `POST /api/verifications/blacklist` currently use `JwtAuthGuard` and `RolesGuard`. The remaining donor, recipient, logistics, analytics, and dispute APIs are currently unprotected.
-- There are no refresh tokens. A deactivated account cannot log in again, but an already-issued JWT remains valid until it expires.
-- The fallback JWT secret and seeded password are development defaults only and must not be used in a deployed environment.
+- Donor and recipient registration provisions the auth account in the same use-case (409 on duplicate email), but there is no re-verification of passwords by email or self-service admin creation yet.
+- There are no refresh tokens and no password-change endpoint: demo scope only. Tokens live 24h (configurable via `JWT_EXPIRES_IN`); a deactivated account cannot log in again **and** already-issued tokens are rejected by `JwtAuthGuard` on the next request (the guard re-reads the account).
+- The seeded passwords are development defaults only and must not be used in a deployed environment. `JWT_SECRET` is **required** from the environment outside `NODE_ENV=test` — the app refuses to boot without it (the previous hard-coded fallback was removed).
 
 ---
 

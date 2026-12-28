@@ -60,11 +60,11 @@ curl -sS http://localhost:3000/api/auth/login \
   -d '{"email":"admin@foodrescue.local","password":"admin-pass-123"}'
 ```
 
-The response contains `accessToken`, `role`, and `linkedId`. Send the token on protected requests with `Authorization: Bearer <token>`. Tokens are signed with `JWT_SECRET` and expire after 24 hours.
+The response contains `accessToken`, `role`, and `linkedId`. Send the token on protected requests with `Authorization: Bearer <token>`. Tokens are signed with `JWT_SECRET` and expire after `JWT_EXPIRES_IN` (default 24h).
 
-`JwtAuthGuard` validates the token and `RolesGuard` enforces `@Roles(...)` metadata. `ADMIN` is always allowed through role checks. The verification and blacklist endpoints currently require a `VERIFIER` or `ADMIN` account.
+`JwtAuthGuard` validates the token (and that the backing account is still active), `RolesGuard` enforces `@Roles(...)` metadata, and `ADMIN` is always allowed through role checks. Since Step 3 **every write endpoint is guarded**: donor listing creation (DONOR, own donor id), claiming (RECIPIENT, verified + self — also enforced in the use-case), distribution runs (DRIVER/ADMIN create/assign/cancel; pickup DONOR/DRIVER-side, delivery RECIPIENT/DRIVER-side, party-checked in the use-cases), verifications/blacklist/disputes (VERIFIER/ADMIN), impact recording (VERIFIER/ADMIN). `GET /api/impact/public` stays unauthenticated (FR-IA-01).
 
-On first startup, the auth context seeds an administrator account and the trust context seeds the matching platform verifier. Override the development credentials with `ADMIN_EMAIL` and `ADMIN_PASSWORD`; always replace `JWT_SECRET` outside local development.
+On first startup, the auth context seeds an administrator account, a demo `DRIVER` account (`DRIVER_EMAIL`/`DRIVER_PASSWORD`, disable with `SEED_DEMO_DRIVER=false`), and the trust context seeds the matching platform verifier. Override the development credentials with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. `JWT_SECRET` must come from the environment: the app refuses to boot without it outside `NODE_ENV=test`; `JWT_EXPIRES_IN` (default `24h`) tunes token lifetime. There are no refresh tokens and no password-change endpoint (demo scope, stated in the root README).
 
 ```env
 PORT=3000
@@ -76,14 +76,14 @@ ADMIN_EMAIL=admin@foodrescue.local
 ADMIN_PASSWORD=replace-with-a-strong-password
 ```
 
-Current limitations: donor and recipient registration does not yet create auth accounts, there is no refresh-token flow, and only the trust verification write endpoints are protected. See the root `README.md` for the complete authentication flow and frontend behavior.
+Registration provisioning: `POST /api/donors` and `POST /api/recipients` now take a required `password` and provision the linked auth account inside the same use-case (decision: transactional, not event-driven — see the root README). Remaining limitations: no refresh tokens / password change, and no public driver signup (drivers are seeded; FR-LT-01 deferred).
 
 ## Testing
 
 ```bash
 cd backend
-npm test          # unit tests — domain aggregates, value objects, domain services (no NestJS bootstrap)
-npm run test:e2e  # one Supertest E2E over the real AppModule + /api prefix (Step 1 happy path)
+npm test          # unit tests — domain aggregates/VOs + Step-3 application-layer specs (claim use-case, provisioner, run confirmations; Nest stubs via jest moduleNameMapper so CI's Node 20 can run them)
+npm run test:e2e  # Supertest E2E over the real AppModule + /api prefix: role-legit happy path + auth/RBAC matrix (Node >= 24.9 required, see note)
 npm run test:cov  # coverage report (domain folders are the spec target, §7.1)
 ```
 
