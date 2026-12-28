@@ -230,8 +230,8 @@ listing state + the run aggregate, and verified through E2E assertions.
 Run from `backend/` on this host (Node 26 for E2E per the documented
 ≥24.9 requirement; unit suite is stub-based and Node-20-safe):
 
-- `npm test` — **22 suites, 241 tests, all passed** (baseline Step 3:
-  15 suites / 194 tests → +7 suites / +47 tests: expiry aggregate+job,
+- `npm test` — **22 suites, 242 tests, all passed** (baseline Step 3:
+  15 suites / 194 tests → +7 suites / +48 tests: expiry aggregate+job,
   waitlist, policy, join command, matching query, delivery→impact,
   resolve-dispute).
 - `npm run test:e2e` — **4 suites, 54 tests, all passed** (baseline
@@ -239,11 +239,13 @@ Run from `backend/` on this host (Node 26 for E2E per the documented
   happy path over `/api` with legitimate roles (donor/recipient/
   driver/admin) still green, now additionally asserting kg totals and
   automatic impact reflection.
-- Coverage (`npm run test:cov`, unit suite): `**/domain/**` folder
-  lines — analytics 100%, donor aggregates ~98%, recipient domain
-  100%, logistics 100%, trust 100%, auth ~95%: **no domain coverage
-  regression** (All-files line % rises with the new specs; infrastructure
-  adapters remain exercised by E2E, not unit coverage, by design).
+- Coverage (`npm run test:cov`, unit suite): all-files statements
+  33.7% (Step 3 baseline 27.5% — up). Domain folders: analytics 100%,
+  donor aggregates 96.6% stmts / **100% branch** (baseline 96.15/100;
+  funcs up 66.7→71.4%), recipient aggregates 100%, recipient services
+  96.2%, logistics 100%, trust aggregates 97.4% / services 100%, auth
+  unchanged ~95%: **no domain coverage regression**, every area added
+  this step is covered.
 - `npm run build` (nest build) clean; `tsc --noEmit` shows only the
   pre-existing spec-only diagnostics pattern (jest globals come from
   the jest tsconfig, unchanged from Step 3).

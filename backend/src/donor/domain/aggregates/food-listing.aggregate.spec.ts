@@ -283,6 +283,20 @@ describe('FoodListing (aggregate, donor context)', () => {
       expect(event.expiredAt).toEqual(now);
     });
 
+    it('expire() defaults to the wall clock when no now is supplied', () => {
+      const [listing] = createListing({
+        start: hoursFromNow(-5),
+        end: hoursFromNow(-1),
+      });
+      const [returned, event] = listing.expire();
+      expect(returned).toBe(listing);
+      expect(listing.status).toBe('EXPIRED');
+      expectEvent(event, ListingExpiredEvent);
+      expect(event.expiredAt.getTime()).toBeGreaterThanOrEqual(
+        listing.pickupWindowEnd.getTime(),
+      );
+    });
+
     it('expire() refuses while the pickup window is still open', () => {
       const [listing] = createListing();
       expect(() => listing.expire(new Date())).toThrow(
