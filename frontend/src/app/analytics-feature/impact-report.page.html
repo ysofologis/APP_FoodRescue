@@ -1,0 +1,63 @@
+<div class="report-view">
+  <h1>Network impact report</h1>
+  <p class="context-label">Bounded Context: Analytics — staff report (FR-IA-01)</p>
+
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+  @if (aggregate(); as a) {
+    <section class="card">
+      <h2>Aggregate</h2>
+      <div class="stats">
+        <div><span class="num">{{ a.totalMealsSaved | number }}</span><span class="caption">meals saved</span></div>
+        <div><span class="num">{{ a.totalCo2Avoided | number: '1.0-1' }}</span><span class="caption">kg CO₂ avoided</span></div>
+        <div><span class="num">{{ a.totalKgDelivered | number: '1.0-1' }}</span><span class="caption">kg delivered</span></div>
+      </div>
+      @if (network(); as n) {
+        <p class="hint">
+          Public dashboard currently reports
+          {{ n.totalMealsSaved | number }} meals ·
+          {{ n.totalKgDelivered | number: '1.0-1' }} kg delivered —
+          same event-sourced data as the <a routerLink="/impact">public impact page</a>.
+        </p>
+      }
+    </section>
+
+    <section class="card">
+      <h2>Recorded metrics ({{ metrics().length }})</h2>
+      @if (metrics().length === 0) {
+        <p>No impact metrics recorded yet — they appear after delivery
+          confirmation via the DeliveryCompleted → impact subscriber.</p>
+      } @else {
+        <table>
+          <caption>Impact metrics recorded per delivery</caption>
+          <thead>
+            <tr>
+              <th scope="col">Recorded</th>
+              <th scope="col">Donor</th>
+              <th scope="col">Recipient</th>
+              <th scope="col">Meals</th>
+              <th scope="col">kg CO₂</th>
+              <th scope="col">kg</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of metrics(); track m.id) {
+              <tr>
+                <td>{{ m.recordedAt | date: 'short' }}</td>
+                <td class="mono">{{ m.donorId }}</td>
+                <td class="mono">{{ m.recipientId }}</td>
+                <td>{{ m.mealsSaved | number }}</td>
+                <td>{{ m.co2KgAvoided | number: '1.0-1' }}</td>
+                <td>{{ m.kgDelivered | number: '1.0-1' }}</td>
+                <td><span class="status">{{ m.status }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  } @else if (!error()) {
+    <p role="status">Loading report…</p>
+  }
+</div>
