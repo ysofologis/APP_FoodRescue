@@ -262,6 +262,9 @@ Run from `backend/` on this host (Node 26 for E2E per the documented
 | `f510ab5` | fix(domain): replace placeholder object-events with real event classes | verifier-created.event, verifier+impact aggregates, record-impact.command, specs |
 | `63855c3` | fix(trust): resolve-dispute defers to DisputeResolutionService (rule mismatch) | resolve-dispute.command(+spec), dispute spec header |
 | `3081b33` | feat(recipient): matching priority policy + waitlist-on-claim (FR-RM-03/04/05) | matching-priority.policy(+spec), listing-waitlist.aggregate(+spec), join-waitlist.command(+spec), get-matching-listings.query(+spec), waitlist ACL port/adapter, controller, module, matching-waitlist.e2e-spec, recipient aggregate(+spec) |
+| `4ede7f1` | docs(step4): domain-gaps closure report, claim-aggregate decision, env knobs | this report, claim-listing.command header, backend/README, .env.example |
+| `24e8251` | test(donor): pin expire() default-clock branch; refresh report evidence | food-listing.aggregate.spec, this report |
+| `e6cab74` → head | docs(kernel): event-test-utils comments + unused-import cleanup | domain-event-test-utils, verifier/impact specs |
 
 (Exact hashes: `git log --oneline add0609..HEAD`.)
 
