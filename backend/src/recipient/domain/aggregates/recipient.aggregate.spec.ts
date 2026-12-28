@@ -36,9 +36,29 @@ describe('RecipientAggregate (recipient context)', () => {
       expect(recipient.legalDocsRef).toBe('LEGAL-77');
       expect(recipient.status).toBe('PENDING');
       expect(recipient.reliabilityScore).toBe(0);
-      // collection fields not initialised by the factory (DB defaults apply)
-      expect(recipient.dietaryRestrictions).toBeUndefined();
-      expect(recipient.capacity).toBeUndefined();
+      // Step 4 (FR-RM-02): the factory now initialises the declared
+      // preference collections (empty unless provided) so matching has
+      // deterministic input; capacity is an empty object by default.
+      expect(recipient.dietaryRestrictions).toEqual([]);
+      expect(recipient.capacity).toEqual({});
+      expect(recipient.preferredCategories).toEqual([]);
+    });
+
+    it('stores declared preferences when provided (FR-RM-02, Step 4)', () => {
+      const [recipient] = RecipientAggregate.create(
+        'Full Kitchen',
+        'COMMUNITY_KITCHEN',
+        'full@k.example.test',
+        undefined,
+        undefined,
+        undefined,
+        ['NO_PORK'],
+        ['BAKERY', 'PRODUCE'],
+        { needLevel: 80 },
+      );
+      expect(recipient.dietaryRestrictions).toEqual(['NO_PORK']);
+      expect(recipient.preferredCategories).toEqual(['BAKERY', 'PRODUCE']);
+      expect(recipient.capacity).toEqual({ needLevel: 80 });
     });
 
     it('returns a RecipientCreatedEvent', () => {

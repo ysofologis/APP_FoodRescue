@@ -2,6 +2,7 @@
 // on the real package; see common.cjs header for why).
 module.exports = {
   CommandHandler: () => () => undefined,
+  QueryHandler: () => () => undefined,
   EventsHandler: () => () => undefined,
   EventBus: class {},
   CommandBus: class {},

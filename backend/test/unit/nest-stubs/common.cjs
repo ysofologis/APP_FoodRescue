@@ -28,6 +28,7 @@ module.exports = {
   ForbiddenException: make(403, 'Forbidden'),
   NotFoundException: make(404, 'Not Found'),
   ConflictException: make(409, 'Conflict'),
+  UnprocessableEntityException: make(422, 'Unprocessable Entity'),
   Injectable: () => () => undefined,
   Inject: () => () => undefined,
   Logger: class { constructor() {} log() {} error() {} warn() {} },

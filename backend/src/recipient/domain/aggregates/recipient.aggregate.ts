@@ -48,6 +48,15 @@ export class RecipientAggregate {
     legalDocsRef?: string,
     contactPhone?: string,
     address?: string,
+    /**
+     * Step 4 (FR-RM-02): declared preferences feed the matching policy
+     * (category affinity) and capacity JSON can carry needLevel
+     * (FR-RM-05). Optional trailing args keep existing callers/tests
+     * unchanged.
+     */
+    dietaryRestrictions?: string[],
+    preferredCategories?: string[],
+    capacity?: Record<string, unknown>,
   ): [RecipientAggregate, RecipientCreatedEvent] {
     const recipient = new RecipientAggregate();
     recipient.id = uuid();
@@ -59,6 +68,9 @@ export class RecipientAggregate {
     recipient.address = address;
     recipient.status = 'PENDING';
     recipient.reliabilityScore = 0;
+    recipient.dietaryRestrictions = dietaryRestrictions ?? [];
+    recipient.preferredCategories = preferredCategories ?? [];
+    recipient.capacity = capacity ?? {};
 
     const event = new RecipientCreatedEvent(recipient.id, recipient.name, recipient.orgType);
     return [recipient, event];

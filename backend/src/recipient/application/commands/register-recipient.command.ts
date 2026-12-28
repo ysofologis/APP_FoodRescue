@@ -18,6 +18,9 @@ export class RegisterRecipientCommand {
     public readonly legalDocsRef?: string,
     public readonly contactPhone?: string,
     public readonly address?: string,
+    /** Step 4 (FR-RM-02): declared preferences feed matching (FR-RM-03). */
+    public readonly dietaryRestrictions?: string[],
+    public readonly preferredCategories?: string[],
   ) {}
 }
 
@@ -54,6 +57,8 @@ export class RegisterRecipientCommandHandler
       command.legalDocsRef,
       command.contactPhone,
       command.address,
+      command.dietaryRestrictions,
+      command.preferredCategories,
     );
 
     await this.accounts.provision({
