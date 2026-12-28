@@ -8,6 +8,9 @@ import { DonorAggregate } from './donor.aggregate';
 import { FoodListingCreatedEvent } from '../events/food-listing-created.event';
 import { FoodListingClaimedEvent } from '../events/food-listing-claimed.event';
 import { ListingExpiredEvent } from '../events/listing-expired.event';
+import { ListingPickedUpEvent } from '../events/listing-picked-up.event';
+import { ListingDistributedEvent } from '../events/listing-distributed.event';
+import { ListingCancelledEvent } from '../events/listing-cancelled.event';
 
 @Entity('food_listings')
 export class FoodListing {
@@ -126,25 +129,44 @@ export class FoodListing {
     return [this, event];
   }
 
-  confirmPickup(): void {
+  /**
+   * Step 4 (event-less transition fix): CLAIMED -> PICKED_UP now emits
+   * ListingPickedUpEvent so the donor-side handover trail is complete
+   * (claim → picked-up → distributed), consumed by the cross-context
+   * subscribers below / audit readers. The logistics PickupConfirmedEvent
+   * remains the trigger; this is the donor-context per-listing record.
+   */
+  confirmPickup(now: Date = new Date()): [FoodListing, ListingPickedUpEvent] {
     if (this.status !== 'CLAIMED') {
       throw new Error('Listing must be claimed before pickup confirmation');
     }
     this.status = 'PICKED_UP';
+    return [this, new ListingPickedUpEvent(this.id, now)];
   }
 
-  completeDistribution(): void {
+  /**
+   * Step 4 (event-less transition fix): PICKED_UP -> DISTRIBUTED emits
+   * ListingDistributedEvent (completion half of the handover trail).
+   */
+  completeDistribution(now: Date = new Date()): [FoodListing, ListingDistributedEvent] {
     if (this.status !== 'PICKED_UP') {
       throw new Error('Listing must be picked up before distribution completion');
     }
     this.status = 'DISTRIBUTED';
+    return [this, new ListingDistributedEvent(this.id, now)];
   }
 
-  cancel(): void {
+  /**
+   * Step 4 (event-less transition fix): pre-completion cancellation
+   * emits ListingCancelledEvent (the trail must also record that food
+   * was pulled from circulation; DISTRIBUTED cannot be cancelled).
+   */
+  cancel(now: Date = new Date()): [FoodListing, ListingCancelledEvent] {
     if (this.status === 'DISTRIBUTED') {
       throw new Error('Cannot cancel a completed distribution');
     }
     this.status = 'CANCELLED';
+    return [this, new ListingCancelledEvent(this.id, now)];
   }
 
   /**

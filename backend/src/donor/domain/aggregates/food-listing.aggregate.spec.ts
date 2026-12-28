@@ -5,6 +5,9 @@ import { FoodListingCreatedEvent } from '../events/food-listing-created.event';
 import { FoodListingClaimedEvent } from '../events/food-listing-claimed.event';
 import { ListingExpiringEvent } from '../events/listing-expiring.event';
 import { ListingExpiredEvent } from '../events/listing-expired.event';
+import { ListingPickedUpEvent } from '../events/listing-picked-up.event';
+import { ListingDistributedEvent } from '../events/listing-distributed.event';
+import { ListingCancelledEvent } from '../events/listing-cancelled.event';
 import { FoodCategory } from '../value-objects/food-category.vo';
 import { Condition } from '../value-objects/condition.vo';
 import { StorageRequirement } from '../value-objects/storage-requirement.vo';
@@ -163,14 +166,18 @@ describe('FoodListing (aggregate, donor context)', () => {
       );
     });
 
-    it('transitions CLAIMED -> PICKED_UP without emitting an event', () => {
+    it('transitions CLAIMED -> PICKED_UP emitting ListingPickedUpEvent (Step 4 event-less fix)', () => {
       const [listing] = createListing();
       listing.claim(recipientId);
+      const at = new Date();
 
-      const result = listing.confirmPickup();
+      const [returned, event] = listing.confirmPickup(at);
 
-      expect(result).toBeUndefined(); // void — no event on this transition today
+      expect(returned).toBe(listing);
       expect(listing.status).toBe('PICKED_UP');
+      expectEvent(event, ListingPickedUpEvent);
+      expect(event.listingId).toBe(listing.id);
+      expect(event.pickedUpAt).toEqual(at);
     });
 
     it('cannot be repeated after PICKED_UP', () => {
@@ -196,14 +203,19 @@ describe('FoodListing (aggregate, donor context)', () => {
       );
     });
 
-    it('transitions PICKED_UP -> DISTRIBUTED', () => {
+    it('transitions PICKED_UP -> DISTRIBUTED emitting ListingDistributedEvent (Step 4 event-less fix)', () => {
       const [listing] = createListing();
       listing.claim(recipientId);
       listing.confirmPickup();
+      const at = new Date();
 
-      listing.completeDistribution();
+      const [returned, event] = listing.completeDistribution(at);
 
+      expect(returned).toBe(listing);
       expect(listing.status).toBe('DISTRIBUTED');
+      expectEvent(event, ListingDistributedEvent);
+      expect(event.listingId).toBe(listing.id);
+      expect(event.distributedAt).toEqual(at);
     });
   });
 
@@ -214,9 +226,12 @@ describe('FoodListing (aggregate, donor context)', () => {
         if (step >= 1) listing.claim(recipientId);
         if (step >= 2) listing.confirmPickup();
 
-        listing.cancel();
+        const [, event] = listing.cancel();
 
         expect(listing.status).toBe('CANCELLED');
+        // Step 4 event-less fix: cancellation is part of the trail too.
+        expectEvent(event, ListingCancelledEvent);
+        expect(event.listingId).toBe(listing.id);
       }
     });
 
@@ -322,17 +337,23 @@ describe('FoodListing (aggregate, donor context)', () => {
     expect(event.expiresAt).toBeInstanceOf(Date);
   });
 
-  it('walks the full happy lifecycle AVAILABLE -> CLAIMED -> PICKED_UP -> DISTRIBUTED', () => {
+  it('walks the full happy lifecycle AVAILABLE -> CLAIMED -> PICKED_UP -> DISTRIBUTED emitting the complete event trail', () => {
+    // Step 4 (event-less transitions fix): every state change of a
+    // listing is now observable on the bus — claim, pickup, distribution.
     const [listing] = createListing();
     const events: unknown[] = [];
 
     const [, claimEvent] = listing.claim(recipientId);
     events.push(claimEvent);
-    listing.confirmPickup();
-    listing.completeDistribution();
+    const [, pickupEvent] = listing.confirmPickup();
+    events.push(pickupEvent);
+    const [, distributedEvent] = listing.completeDistribution();
+    events.push(distributedEvent);
 
-    expect(events).toHaveLength(1);
+    expect(events).toHaveLength(3);
     expectEvent(events[0], FoodListingClaimedEvent);
+    expectEvent(events[1], ListingPickedUpEvent);
+    expectEvent(events[2], ListingDistributedEvent);
     expect(listing.status).toBe('DISTRIBUTED');
   });
 });
