@@ -10,7 +10,6 @@ import { VerificationStatus } from '../value-objects/verification-status.vo';
 import { TrustValidationService } from '../services/trust-validation.service';
 import {
   expectEvent,
-  expectObjectEvent,
   expectNoEventEmitted,
 } from '../../../shared/kernel/domain-event-test-utils';
 

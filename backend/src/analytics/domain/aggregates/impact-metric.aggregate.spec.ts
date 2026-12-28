@@ -4,7 +4,7 @@ import { ImpactMetricAggregate } from './impact-metric.aggregate';
 import { ImpactRecordedEvent } from '../events/impact-recorded.event';
 import { ImpactPeriod } from '../value-objects/impact-period.vo';
 import { AnalyticsValidationService } from '../services/analytics-validation.service';
-import { expectObjectEvent, expectEvent } from '../../../shared/kernel/domain-event-test-utils';
+import { expectEvent } from '../../../shared/kernel/domain-event-test-utils';
 
 /**
  * Unit tests for the ImpactMetric aggregate + analytics domain pieces
