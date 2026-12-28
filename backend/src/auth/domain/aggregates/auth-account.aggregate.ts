@@ -96,4 +96,15 @@ export class AuthAccountAggregate {
   activate(): void {
     this.active = true;
   }
+
+  /**
+   * Throws when an inactive (deactivated) account presents a still
+   * valid JWT. Guard-level enforcement for FR-CC-02: a valid token is
+   * not enough, the account must currently be active.
+   */
+  ensureActive(): void {
+    if (!this.active) {
+      throw new Error('Account is deactivated');
+    }
+  }
 }
