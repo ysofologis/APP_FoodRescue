@@ -7,6 +7,7 @@ import { Quantity } from '../value-objects/quantity.vo';
 import { DonorAggregate } from './donor.aggregate';
 import { FoodListingCreatedEvent } from '../events/food-listing-created.event';
 import { FoodListingClaimedEvent } from '../events/food-listing-claimed.event';
+import { ListingExpiredEvent } from '../events/listing-expired.event';
 
 @Entity('food_listings')
 export class FoodListing {
@@ -144,5 +145,44 @@ export class FoodListing {
       throw new Error('Cannot cancel a completed distribution');
     }
     this.status = 'CANCELLED';
+  }
+
+  /**
+   * FR-DM-03 (Step 4): true when the pickup window has fully elapsed as
+   * of `now` while the listing is still claimable. Drives the expiry
+   * job's candidate selection; kept as a pure predicate so the domain
+   * rule is testable without a clock (the job injects `now`).
+   */
+  isPastPickupWindow(now: Date): boolean {
+    return this.status === 'AVAILABLE' && now > this.pickupWindowEnd;
+  }
+
+  /**
+   * FR-DM-03 (Step 4): terminal transition for listings that were never
+   * claimed before their pickup window closed. Only AVAILABLE listings
+   * expire — claimed/in-transit/delivered listings follow the
+   * distribution lifecycle, and the EXPIRED state is terminal.
+   * Emits ListingExpiredEvent (the terminal counterpart of the
+   * advance-notice ListingExpiringEvent fired by the expiry job).
+   */
+  expire(now: Date = new Date()): [FoodListing, ListingExpiredEvent] {
+    if (this.status !== 'AVAILABLE') {
+      throw new Error(`Cannot expire listing in status: ${this.status}`);
+    }
+    if (now <= this.pickupWindowEnd) {
+      throw new Error(
+        'Cannot expire a listing whose pickup window has not passed',
+      );
+    }
+    this.status = 'EXPIRED';
+
+    const event = new ListingExpiredEvent(
+      this.id,
+      this.title,
+      this.donorId,
+      this.pickupWindowEnd,
+      now,
+    );
+    return [this, event];
   }
 }

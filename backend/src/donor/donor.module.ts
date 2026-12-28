@@ -30,6 +30,7 @@ import { DonorsController } from './presentation/donors.controller';
 import { DonorVerificationSubscriber } from './application/subscribers/donor-verification.subscriber';
 import { FoodListingPickupSubscriber } from './application/subscribers/food-listing-pickup.subscriber';
 import { FoodListingDeliverySubscriber } from './application/subscribers/food-listing-delivery.subscriber';
+import { ListingExpiryJob } from './application/services/listing-expiry.job';
 
 // ACL adapters — implementations live in their owning contexts.
 import { AnalyticsImpactReadAdapter } from '../analytics/infrastructure/acl/donor-impact-read.adapter';
@@ -106,11 +107,14 @@ import { AuthModule } from '../auth/auth.module';
     GetDriverRunsQueryHandler,
     GetVerifiersQueryHandler,
 
+    // FR-DM-03 expiry job (in-process timer, demo scope)
+    ListingExpiryJob,
+
     // Cross-context event subscribers
     DonorVerificationSubscriber,
     FoodListingPickupSubscriber,
     FoodListingDeliverySubscriber,
   ],
-  exports: [DonorRepository, FoodListingRepository],
+  exports: [DonorRepository, FoodListingRepository, ListingExpiryJob],
 })
 export class DonorModule {}

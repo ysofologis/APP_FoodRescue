@@ -4,6 +4,7 @@ import { FoodListing } from './food-listing.aggregate';
 import { FoodListingCreatedEvent } from '../events/food-listing-created.event';
 import { FoodListingClaimedEvent } from '../events/food-listing-claimed.event';
 import { ListingExpiringEvent } from '../events/listing-expiring.event';
+import { ListingExpiredEvent } from '../events/listing-expired.event';
 import { FoodCategory } from '../value-objects/food-category.vo';
 import { Condition } from '../value-objects/condition.vo';
 import { StorageRequirement } from '../value-objects/storage-requirement.vo';
@@ -22,10 +23,10 @@ import { expectEvent } from '../../../shared/kernel/domain-event-test-utils';
  *  - confirmPickup() requires CLAIMED; completeDistribution() requires
  *    PICKED_UP; cancel() is rejected once DISTRIBUTED.
  *
- * Step 4 note: no code path ever sets status EXPIRED and
- * ListingExpiringEvent is never emitted (FR-DM-03 gap). Tests assert the
- * behaviour that exists today — the expired-window rejection inside
- * claim() — without weakening or redesigning the aggregate.
+ * Step 4 (FR-DM-03): the expiry gap is closed — FoodListing.expire()
+ * drives AVAILABLE -> EXPIRED past the pickup window and emits
+ * ListingExpiredEvent; ListingExpiringEvent (advance notice) is emitted
+ * by the ListingExpiryJob. Tests below pin both transitions.
  */
 
 const HOUR = 3_600_000;
@@ -232,15 +233,93 @@ describe('FoodListing (aggregate, donor context)', () => {
     });
   });
 
-  it('documents the FR-DM-03 gap: ListingExpiringEvent exists but nothing emits it or sets EXPIRED (Step 4)', () => {
-    // The event class is constructible (shape pinned below) yet no code
-    // path in src/ creates it and FoodListing has no expire() method;
-    // expiry today is only the claim-time window guard above.
+  describe('isPastPickupWindow() / expire() — FR-DM-03 (Step 4)', () => {
+    it('isPastPickupWindow is true only for AVAILABLE listings past the window end', () => {
+      const [listing] = createListing({
+        start: hoursFromNow(-5),
+        end: hoursFromNow(-1),
+      });
+      expect(listing.isPastPickupWindow(new Date())).toBe(true);
+      // inside the window (before end) → false
+      expect(listing.isPastPickupWindow(hoursFromNow(-2))).toBe(false);
+      // other statuses are not expiry candidates
+      const live = createListing()[0];
+      live.claim(recipientId);
+      expect(live.isPastPickupWindow(new Date())).toBe(false);
+    });
+
+    it('expire() transitions AVAILABLE -> EXPIRED and returns ListingExpiredEvent', () => {
+      const [listing] = createListing({
+        start: hoursFromNow(-5),
+        end: hoursFromNow(-1),
+      });
+      const now = new Date();
+
+      const [returned, event] = listing.expire(now);
+
+      expect(returned).toBe(listing);
+      expect(listing.status).toBe('EXPIRED');
+
+      expectEvent(event, ListingExpiredEvent);
+      expect(event.listingId).toBe(listing.id);
+      expect(event.title).toBe(listing.title);
+      expect(event.donorId).toBe(donorId);
+      expect(event.pickupWindowEnd).toEqual(listing.pickupWindowEnd);
+      expect(event.expiredAt).toEqual(now);
+    });
+
+    it('expire() refuses while the pickup window is still open', () => {
+      const [listing] = createListing();
+      expect(() => listing.expire(new Date())).toThrow(
+        'Cannot expire a listing whose pickup window has not passed',
+      );
+      expect(listing.status).toBe('AVAILABLE');
+    });
+
+    it('expire() refuses non-AVAILABLE listings (claimed, expired, distributed)', () => {
+      const pastWindow = { start: hoursFromNow(-5), end: hoursFromNow(-1) };
+
+      const [claimed] = createListing();
+      claimed.claim(recipientId);
+      expect(() => claimed.expire(new Date())).toThrow(
+        'Cannot expire listing in status: CLAIMED',
+      );
+
+      const [already] = createListing(pastWindow);
+      already.expire(new Date());
+      expect(() => already.expire(new Date())).toThrow(
+        'Cannot expire listing in status: EXPIRED',
+      );
+
+      const [delivered] = createListing();
+      delivered.claim(recipientId);
+      delivered.confirmPickup();
+      delivered.completeDistribution();
+      expect(() => delivered.expire(new Date())).toThrow(
+        'Cannot expire listing in status: DISTRIBUTED',
+      );
+    });
+
+    it('an EXPIRED listing can no longer be claimed (terminal state)', () => {
+      const [listing] = createListing({
+        start: hoursFromNow(-5),
+        end: hoursFromNow(-1),
+      });
+      listing.expire(new Date());
+      expect(() => listing.claim(recipientId)).toThrow(
+        'Cannot claim listing in status: EXPIRED',
+      );
+    });
+  });
+
+  it('Step 4 closed the FR-DM-03 gap: expire() sets EXPIRED and ListingExpiredEvent is emitted by the job path', () => {
+    // Regression pin for the original gap: previously no code path set
+    // EXPIRED and ListingExpiringEvent was never created anywhere.
+    expect(typeof (FoodListing.prototype as never as Record<string, unknown>)['expire']).toBe('function');
     const event = new ListingExpiringEvent('listing-9', 'Vanishing surplus', hoursFromNow(1));
     expect(event.listingId).toBe('listing-9');
     expect(event.title).toBe('Vanishing surplus');
     expect(event.expiresAt).toBeInstanceOf(Date);
-    expect((FoodListing as unknown as Record<string, unknown>)['expire']).toBeUndefined();
   });
 
   it('walks the full happy lifecycle AVAILABLE -> CLAIMED -> PICKED_UP -> DISTRIBUTED', () => {

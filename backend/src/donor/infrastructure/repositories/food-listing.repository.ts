@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { LessThan, Between, Repository } from 'typeorm';
 import { FoodListing } from '../../domain/aggregates/food-listing.aggregate';
 import { FoodListingRepository as FoodListingRepoPort } from '../../domain/repositories/food-listing.repository';
 
@@ -35,5 +35,22 @@ FoodListingRepositoryImpl extends FoodListingRepoPort {
 
   async findByStatus(status: string): Promise<FoodListing[]> {
     return this.repo.find({ where: { status } });
+  }
+
+  /** FR-DM-03: AVAILABLE listings whose pickup window fully elapsed. */
+  async findExpired(now: Date): Promise<FoodListing[]> {
+    return this.repo.find({
+      where: { status: 'AVAILABLE', pickupWindowEnd: LessThan(now) },
+    });
+  }
+
+  /** FR-DM-03: AVAILABLE listings whose window ends before `until`. */
+  async findClosingWithin(now: Date, until: Date): Promise<FoodListing[]> {
+    return this.repo.find({
+      where: {
+        status: 'AVAILABLE',
+        pickupWindowEnd: Between(now, until),
+      },
+    });
   }
 }
