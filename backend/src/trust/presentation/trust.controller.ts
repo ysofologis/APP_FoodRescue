@@ -105,6 +105,11 @@ export class TrustController {
     return VerifierResponseDto.fromAggregate(updated);
   }
 
+  /**
+   * NOTE: DonorsController exposes the same GET /verifiers route (also
+   * VERIFIER/ADMIN since Step 3); Nest registers one handler per path,
+   * but both sides stay guarded so routing order can never expose it.
+   */
   @Get('verifiers')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.VERIFIER, Role.ADMIN)
