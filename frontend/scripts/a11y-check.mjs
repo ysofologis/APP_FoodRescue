@@ -9,6 +9,9 @@ import path from 'node:path';
 import os from 'node:os';
 import process from 'node:process';
 
+// Node 20 has no global WebSocket; fall back to the devDependency.
+const WS = globalThis.WebSocket ?? (await import('ws')).default;
+
 const DIST = path.resolve('dist/food-rescue-frontend/browser');
 const ROUTES = ['/', '/impact', '/login', '/donor', '/recipient', '/donor/register', '/recipient/register'];
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
@@ -111,7 +114,7 @@ if (!target) {
   cleanup(2);
 }
 
-const ws = new WebSocket(target.webSocketDebuggerUrl);
+const ws = new WS(target.webSocketDebuggerUrl);
 await new Promise((res, rej) => {
   ws.onopen = res;
   ws.onerror = rej;
