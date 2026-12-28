@@ -27,3 +27,18 @@ a {
 code {
   font-family: 'SF Mono', Monaco, Consolas, 'Courier New', monospace;
 }
+/* Accessibility: consistent visible focus indicator everywhere, including
+   child-component controls (global stylesheet; WCAG 2.4.7 / 2.4.13). */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #1f7a3a;
+  outline-offset: 2px;
+}
+
+/* Skip-link target: programmatic focus, no ring needed. */
+main:focus {
+  outline: none;
+}
