@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import { DonorApiService, ListingResponse, DonorImpactSummary } from '../core/api/donor-api.service';
 import { CreateListingFormComponent } from './create-listing-form.component';
@@ -7,7 +8,7 @@ import { CreateListingFormComponent } from './create-listing-form.component';
 @Component({
   selector: 'app-donor-dashboard',
   standalone: true,
-  imports: [CommonModule, DecimalPipe, CreateListingFormComponent],
+  imports: [CommonModule, DecimalPipe, RouterLink, CreateListingFormComponent],
   templateUrl: './donor-dashboard.component.html',
   styleUrl: './donor-dashboard.component.css',
 })

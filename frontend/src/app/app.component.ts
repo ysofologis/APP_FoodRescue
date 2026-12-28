@@ -19,6 +19,9 @@ const TITLES: Record<string, string> = {
   recipient: 'Recipient Dashboard',
   'donor-register': 'Register as a Donor',
   'recipient-register': 'Register as a Recipient',
+  logistics: 'Distribution Runs',
+  trust: 'Trust & Verification',
+  analytics: 'Impact Analytics',
 };
 
 @Component({

@@ -5,9 +5,19 @@
     <a routerLink="/impact">Public impact</a>
     @if (auth.role() === 'DONOR') {
       <a routerLink="/donor">Donor</a>
+      <a routerLink="/analytics/donor">Impact</a>
     }
     @if (auth.role() === 'RECIPIENT') {
       <a routerLink="/recipient">Recipient</a>
+      <a routerLink="/analytics/recipient">Impact</a>
+    }
+    @if (auth.role() === 'DRIVER') {
+      <a routerLink="/logistics">Runs</a>
+    }
+    @if (auth.role() === 'VERIFIER' || auth.role() === 'ADMIN') {
+      <a routerLink="/trust">Verify</a>
+      <a routerLink="/logistics">Runs</a>
+      <a routerLink="/analytics/report">Report</a>
     }
     @if (auth.isAuthenticated()) {
       <span class="who">{{ auth.role() }} · {{ auth.linkedId() }}</span>

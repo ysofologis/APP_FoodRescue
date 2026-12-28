@@ -13,7 +13,7 @@ import process from 'node:process';
 const WS = globalThis.WebSocket ?? (await import('ws')).default;
 
 const DIST = path.resolve('dist/food-rescue-frontend/browser');
-const ROUTES = ['/', '/impact', '/login', '/donor', '/recipient', '/donor/register', '/recipient/register'];
+const ROUTES = ['/', '/impact', '/login', '/donor', '/recipient', '/donor/register', '/recipient/register', '/logistics', '/trust', '/analytics/donor', '/analytics/recipient', '/analytics/report'];
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 const argv = process.argv.slice(2);
 const CHROME =

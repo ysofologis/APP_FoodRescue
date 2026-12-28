@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import {
   DonorApiService,
@@ -10,7 +11,7 @@ import {
 @Component({
   selector: 'app-recipient-dashboard',
   standalone: true,
-  imports: [CommonModule, DecimalPipe],
+  imports: [CommonModule, DecimalPipe, RouterLink],
   templateUrl: './recipient-dashboard.component.html',
   styleUrl: './recipient-dashboard.component.css',
 })

@@ -14,8 +14,9 @@
       } @else if (impactError()) {
         <p class="error">{{ impactError() }}</p>
       } @else {
-        <p>Loading impact…</p>
+        <p role="status">Loading impact…</p>
       }
+      <p><a routerLink="/analytics/recipient">Full impact breakdown →</a></p>
     </section>
 
     <section class="card">
